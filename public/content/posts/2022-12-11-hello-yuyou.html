@@ -1,0 +1,207 @@
+---
+id: 85
+title: "Yuyou'blog（动态 Classic ASP 版）使用与部署"
+date: 2026-11-16
+category: 自言语
+tags: blog, IIS, ASP, 部署
+brief: "动态 Classic ASP 博客：目录结构、IIS 部署、文章维护、编码约定与实测踩坑"
+cover: img/titleimg/yuyoublog.png
+slug: hello-yuyou
+---
+<p>纯<strong>动态</strong> Classic ASP（VBScript）博客：每个页面都是实时 <code>.asp</code>，在请求时读取 <code>content/posts/*.html</code> 与
+    <code>config.ini</code>，服务端渲染。<strong>无构建步骤、无 Node、无数据库、无后台</strong>。</p>
+<p>由原纯静态构建版（<code>build.vbs</code> + <code>themes/</code> 模板 → <code>public/</code>
+    静态文件）改造而来。旧的静态构建工具已移除，<strong>整个项目只保留 <code>public/</code>（站点根）+ <code>scripts/</code>
+        下的部署脚本（<code>setup-iis.ps1</code> / <code>setup-iis.vbs</code>）</strong>。</p>
+<h3>目录结构（<code>public/</code> 即 IIS 站点根）</h3>
+<pre>public/
+├── index.asp            # 首页（服务端分页 ?page=N，每页 [site]perPage 篇）
+├── post.asp             # 文章详情（?f=&lt;文件名&gt;，白名单校验，正文图片自动改相对路径）
+├── archives.asp         # 归档（?year=YYYY 分年；缺省全部，按年倒序）
+├── category.asp         # 分类列表（?name=&lt;UTF-8 编码&gt;）
+├── tag.asp              # 标签列表（?name=&lt;UTF-8 编码&gt;）
+├── tags.asp             # 标签云（随机字号/配色）
+├── search.asp           # 服务端全文搜索（?q=&lt;UTF-8 编码&gt;，标题/简介/标签/正文）
+├── links.asp            # 友链（config.ini [links.N]）
+├── notfound.asp         # 404 页
+├── config.ini           # 站点配置（UTF-8 无 BOM）
+├── web.config           # IIS 站点配置（默认文档 / 禁下载 / 禁目录浏览）
+├── inc/
+│   ├── common.asp       # 站点初始化（每请求一次）+ 公共助手（uiGet/URL/编码等）
+│   ├── data.asp         # 纯 VBScript 数据层（D_LoadConfig/D_LoadPosts/D_BuildSiteData…）
+│   ├── cards.asp        # 渲染函数（卡片/分页/左右栏/标签云…）+ 过滤函数
+│   └── head/header/leftbar/rightbar/footer.asp   # 布局公共块
+├── content/posts/       # 文章源文件（front matter + HTML 正文，UTF-8 无 BOM）
+└── css/ js/ img/ ueditor/    # 静态资源（CSS/JS/图片/正文内嵌图）</pre>
+<h4>页面 URL 约定</h4>
+<table>
+    <tr>
+        <th>页面</th>
+        <th>URL</th>
+    </tr>
+    <tr>
+        <td>首页</td>
+        <td><code>index.asp</code>（<code>?page=N</code> 翻页，第 1 页无参数）</td>
+    </tr>
+    <tr>
+        <td>文章</td>
+        <td><code>post.asp?f=&lt;文件名&gt;</code></td>
+    </tr>
+    <tr>
+        <td>归档</td>
+        <td><code>archives.asp</code>（<code>?year=YYYY</code>）</td>
+    </tr>
+    <tr>
+        <td>标签云</td>
+        <td><code>tags.asp</code></td>
+    </tr>
+    <tr>
+        <td>标签列表</td>
+        <td><code>tag.asp?name=&lt;UTF-8 编码&gt;</code></td>
+    </tr>
+    <tr>
+        <td>分类列表</td>
+        <td><code>category.asp?name=&lt;UTF-8 编码&gt;</code></td>
+    </tr>
+    <tr>
+        <td>搜索</td>
+        <td><code>search.asp?q=&lt;UTF-8 编码&gt;</code></td>
+    </tr>
+    <tr>
+        <td>友链</td>
+        <td><code>links.asp</code></td>
+    </tr>
+</table>
+<h3>部署（IIS，单站点）</h3>
+<p>前置：IIS 已安装 <strong>ASP 角色服务</strong>（服务器管理器 → 添加角色和功能 → IIS → 开发工具 → <strong>ASP</strong>）。</p>
+<pre># 管理员 PowerShell：把站点指向 public/（端口自定）
+$env:windir\System32\inetsrv\appcmd.exe add site /name:YuyouBlog /path:"D:\myblog\Yuyou-blog-static - 副本\public" /port:8080
+# 或：powershell -ExecutionPolicy Bypass -File scripts\setup-iis.ps1 -Port 8080
+# 或（VBS，无需 PowerShell）：cscript //nologo scripts\setup-iis.vbs [端口] [站点名]</pre>
+<p>要点：</p>
+<ul>
+    <li>站点物理路径指向 <code>public/</code>。</li>
+    <li>Classic ASP 默认在 IIS 7.5+ 被禁用，需开关 <code>HKLM\SOFTWARE\Microsoft\InetStp\ASP\EnableASP = 1</code> 并回收应用池（脚本已处理）。
+    </li>
+    <li><code>.asp</code> 由 IIS <strong>全局</strong> <code>asp.dll</code> 处理器执行，<code>web.config</code> 无需再注册 handler。
+    </li>
+    <li><code>public\web.config</code>：默认文档 <code>index.asp</code>；禁 <code>config.ini</code> /
+        <code>*.html</code>（文章源）直接下载；禁目录浏览。</li>
+    <li>站点只读（不写盘），可对外暴露。</li>
+</ul>
+<h3>新增 / 修改文章</h3>
+<p>编辑 <code>content/posts/&lt;日期&gt;-&lt;slug&gt;.html</code>（<strong>UTF-8 无
+        BOM</strong>）。<strong>保存即生效，无构建步骤</strong>。</p>
+<pre>---
+id: 83
+title: "我的新文章"
+date: 2026-11-06
+category: 技术向
+tags: blog, IIS, ASP, 部署
+brief: "一句话简介"
+cover: img/my-cover.jpg
+slug: my-new-post
+---
+&lt;p&gt;正文 HTML……（可用任意编辑器写，或从 UEditor 导出粘贴）&lt;/p&gt;</pre>
+<table>
+    <tr>
+        <th>字段</th>
+        <th>必填</th>
+        <th>说明</th>
+    </tr>
+    <tr>
+        <td><code>title</code></td>
+        <td>是</td>
+        <td>标题（自动 HTML 转义，可放心用引号/尖括号）</td>
+    </tr>
+    <tr>
+        <td><code>date</code></td>
+        <td>是</td>
+        <td><code>YYYY-MM-DD</code>，决定排序与文件名</td>
+    </tr>
+    <tr>
+        <td><code>category</code></td>
+        <td>否</td>
+        <td>分类；新分类自动追加</td>
+    </tr>
+    <tr>
+        <td><code>tags</code></td>
+        <td>否</td>
+        <td>逗号分隔，第一个作为卡片上的主标签</td>
+    </tr>
+    <tr>
+        <td><code>brief</code></td>
+        <td>否</td>
+        <td>列表页简介（换行折叠为空格）</td>
+    </tr>
+    <tr>
+        <td><code>cover</code></td>
+        <td>否</td>
+        <td>封面图，相对站点根（<code>img/...</code>）</td>
+    </tr>
+    <tr>
+        <td><code>slug</code></td>
+        <td>否</td>
+        <td>URL 片段，缺省从 title 生成</td>
+    </tr>
+    <tr>
+        <td><code>id</code></td>
+        <td>否</td>
+        <td>存档用；同日期文章按 id 降序</td>
+    </tr>
+</table>
+<p>正文图片（运行时自动处理）：<code>img/...</code>、<code>ueditor/...</code>、旧绝对路径 → 改写为当前页正确的相对路径；外链保持原样。</p>
+<h3>修改站点配置</h3>
+<p>编辑 <code>config.ini</code>（<strong>UTF-8 无 BOM</strong>），保存即生效：</p>
+<ul>
+    <li><code>[site]</code>
+        标题/副标题/作者/头像/<code>perPage</code>/<code>recentCount</code>/<code>categoryOrder</code>（<code>|</code>
+        分隔）/<code>uncategorized</code></li>
+    <li><code>[footer]</code> 底栏版权与动力说明</li>
+    <li><code>[ui]</code> 全部中文文案（占位符 <code>{type}</code>/<code>{name}</code>/<code>{n}</code>/<code>{kw}</code> 运行时替换）
+    </li>
+    <li><code>[links.N]</code> 友链（<code>name</code>/<code>url</code>/<code>avatar</code>，N 从 1 连续编号，可增删）</li>
+</ul>
+<h3>编码约定（重要）</h3>
+<table>
+    <tr>
+        <th>文件</th>
+        <th>编码</th>
+    </tr>
+    <tr>
+        <td><code>*.asp</code>（页面 + <code>inc/</code>）</td>
+        <td><strong>纯 ASCII</strong>（代码全英文；中文一律来自 <code>config.ini [ui]</code> 与 <code>content/posts</code>）</td>
+    </tr>
+    <tr>
+        <td><code>config.ini</code> / <code>content/posts/*.html</code></td>
+        <td><strong>UTF-8 无 BOM</strong></td>
+    </tr>
+    <tr>
+        <td>HTTP 输出</td>
+        <td><strong>UTF-8</strong>（页面内设 <code>Response.CodePage=65001</code> + <code>Response.Charset=utf-8</code>）</td>
+    </tr>
+</table>
+<h3>本 IIS 环境实测的运行时约束（重要）</h3>
+<p>以下为本机 IIS 10 实测踩坑，代码已按此规避，改动时请保留：</p>
+<ol>
+    <li><strong>变量名不能以下划线开头</strong> —— <code>Dim _x</code> / <code>Dim __x</code> 触发编译错误 <code>800a0408</code>（Invalid
+        character）。内部变量统一用 <code>x_</code> 前缀（如 <code>x_fso</code>），<code>g_*</code>（全局）、<code>D_*</code>（数据层函数）不受影响。
+    </li>
+    <li><strong><code>Request.CodePage</code> 不可读写</strong>（<code>800a01b6</code>）—— 查询参数不依赖它，改为从
+        <code>ServerVariables("QUERY_STRING")</code> 取原始串，用 <code>Utf8UrlDecode</code>（<code>inc/common.asp</code>，纯
+        VBScript 位运算）手工 UTF-8 解码；<code>Response.CodePage</code> 正常可用。</li>
+    <li><strong><code>Server.MapPath("")</code> 在含中文/空格路径上报 <code>ASP 0171</code></strong> —— 站点根改用
+        <code>ServerVariables("APPL_PHYSICAL_PATH")</code>。</li>
+    <li><strong><code>&lt;location&gt;&lt;handlers&gt;&lt;clear/&gt;&lt;/handlers&gt;&lt;/location&gt;</code> 触发
+            <code>500.19</code></strong> —— 故省略 location 块；<code>inc/</code>、<code>content/</code>
+        目前可直接访问（个人博客可接受；<code>*.ini</code>/<code>*.html</code> 已禁下载）。</li>
+    <li><strong><code>httpErrors</code> 的 <code>responseMode="ExecuteURL"</code> 未生效</strong> —— 404 现为 IIS 默认页；如需自定义
+        404，可在 IIS 站点「错误页」手动将 404 指向 <code>/notfound.asp</code>。</li>
+</ol>
+<h3>安全</h3>
+<ul>
+    <li>无数据库、无后台、无登录页；内容直接编辑 <code>content/posts/</code>。</li>
+    <li><code>*.ini</code> / <code>*.html</code>（文章源）禁直接下载；目录浏览关闭。</li>
+    <li><code>post.asp?f=</code> 走白名单（<code>FindPostByFile</code> 只接受已加载的文章文件名），不解析任意路径。</li>
+    <li>正文渲染前对字面 <code>&lt;%</code> 转义，防注入执行。</li>
+</ul>

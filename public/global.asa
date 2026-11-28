@@ -1,0 +1,8 @@
+<script language="VBScript" runat="Server">
+' NOTE: runat="Server" is REQUIRED. Without it ASP ignores this block and
+' Application_OnStart never fires (silent no-op, no error).
+Sub Application_OnStart()
+    On Error Resume Next
+    Server.Execute "/_prewarm.asp"
+End Sub
+</script>
