@@ -12,7 +12,7 @@ slug: hello-yuyou
     <code>config.ini</code>，服务端渲染。<strong>无构建步骤、无 Node、无数据库、无后台</strong>。</p>
 <p>由原纯静态构建版（<code>build.vbs</code> + <code>themes/</code> 模板 → <code>public/</code>
     静态文件）改造而来。旧的静态构建工具已移除，<strong>整个项目只保留 <code>public/</code>（站点根）+ <code>scripts/</code>
-        下的部署脚本（<code>setup-iis.ps1</code> / <code>setup-iis.vbs</code>）</strong>。</p>
+        下的部署脚本（<code>setup-iis.vbs</code>）</strong>。</p>
 <h3>目录结构（<code>public/</code> 即 IIS 站点根）</h3>
 <pre>public/
 ├── index.asp            # 首页（服务端分页 ?page=N，每页 [site]perPage 篇）
@@ -74,10 +74,11 @@ slug: hello-yuyou
 </table>
 <h3>部署（IIS，单站点）</h3>
 <p>前置：IIS 已安装 <strong>ASP 角色服务</strong>（服务器管理器 → 添加角色和功能 → IIS → 开发工具 → <strong>ASP</strong>）。</p>
-<pre># 管理员 PowerShell：把站点指向 public/（端口自定）
-$env:windir\System32\inetsrv\appcmd.exe add site /name:YuyouBlog /path:"D:\myblog\Yuyou-blog-static - 副本\public" /port:8080
-# 或：powershell -ExecutionPolicy Bypass -File scripts\setup-iis.ps1 -Port 8080
-# 或（VBS，无需 PowerShell）：cscript //nologo scripts\setup-iis.vbs [端口] [站点名]</pre>
+<pre># 管理员命令行：一键部署（会先自动构建缓存，再建站点）
+cscript //nologo scripts\setup-iis.vbs [端口] [站点名]
+# 或手动：先生成缓存，再用 appcmd 建站点
+cscript //nologo scripts\build-cache.vbs
+%windir%\System32\inetsrv\appcmd.exe add site /name:YuyouBlog /path:"F:\Yuyou-blog-static\public" /port:8080</pre>
 <p>要点：</p>
 <ul>
     <li>站点物理路径指向 <code>public/</code>。</li>

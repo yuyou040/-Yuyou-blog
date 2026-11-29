@@ -1,69 +1,45 @@
 <!-- #include file="inc/data.asp" -->
 <% ' ============================================================================
-' _prewarm.asp - app-pool-start pre-warm worker.
+' _prewarm.asp - app-start loader for the prebuilt data cache.
 '
-'   Invoked by global.asa Application_OnStart via Server.Execute (no client),
-'   and harmless if hit directly (idempotent: only rebuilds when the payload
-'   is missing or its content signature is stale - exactly the check
-'   inc/common.asp performs per request). It builds the B_Payload cache the
-'   same way common.asp does, so the ~0.5-1s data load happens here instead of
-'   inline in the page. NOTE: Application_OnStart fires on the first request
-'   after an app start (not at pool start), so without IIS Application
-'   Initialization the first request still waits for this build.
+'   Invoked by global.asa Application_OnStart via Server.Execute (no client).
+'   scripts/build-cache.vbs performs the full content build; this file only
+'   loads inc/site-cache.dat into Application when empty or when its file stamp
+'   changes. ASP requests never rebuild from content files.
 '
 '   Pure ASCII. Root path comes from Server.MapPath("/"): the Request object
 '   does not exist in Application_OnStart, and Server.MapPath("") raises on
 '   this Chinese/spaced path while the "/" form works in both contexts.
 '
-'   On Error Resume Next: a pool-start failure must never crash the pool.
-'   The payload is stored only if the WHOLE chain succeeded; otherwise the
-'   next request rebuilds loudly in common.asp.
+'   On Error Resume Next: an app-start failure must never crash the pool.
+'   The next page request performs the same load and reports any cache error.
 ' ============================================================================
-Dim x_root, x_cfg, x_posts, x_moments, x_data, x_sig, x_payload, x_needBuild
+Dim x_root, x_stamp, x_payload, x_check, x_needLoad
 On Error Resume Next
 x_root = D_Str(Server.MapPath("/"))
+x_needLoad = False
 If Len(x_root) > 0 Then
     If Right(x_root, 1) <> "\" Then x_root = x_root & "\"
 End If
 If Len(x_root) > 0 Then
-    x_sig = D_ContentSignature(x_root)
-    x_payload = D_Str(Application("B_Payload"))
-    ' NOTE: VBScript "Or"/"And" do NOT short-circuit, so D_CachePayloadSig
-    ' must only run on a non-empty payload (it would raise on an empty one).
-    x_needBuild = (Len(x_payload) = 0)
-    If (Not x_needBuild) Then
-        If D_CachePayloadSig(x_payload) <> x_sig Then x_needBuild = True
-    End If
-    If x_needBuild Then
-        Set x_cfg = D_LoadConfig(x_root)
-        If Err.Number <> 0 Then
-            Err.Clear
-            x_needBuild = False
+    x_stamp = D_CacheFileStamp(x_root)
+    If Err.Number = 0 Then
+        x_payload = D_Str(Application("B_Payload"))
+        x_needLoad = (Len(x_payload) = 0)
+        If (Not x_needLoad) Then
+            If D_Str(Application("B_CacheStamp")) <> x_stamp Then x_needLoad = True
         End If
     End If
-    If x_needBuild Then
-        x_posts = D_LoadPosts(x_root, "content\posts", D_Str(x_cfg.Item("site").Item("uncategorized")))
-        If Err.Number <> 0 Then
-            Err.Clear
-            x_needBuild = False
-        End If
+    If Err.Number = 0 And x_needLoad Then
+        x_payload = D_ReadFile(D_CacheFilePath(x_root))
     End If
-    If x_needBuild Then
-        x_moments = D_LoadMoments(x_root, "content\moments")
-        If Err.Number <> 0 Then
-            Err.Clear
-            x_needBuild = False
-        End If
+    If Err.Number = 0 Then
+        Set x_check = D_CacheDeSer(x_payload)
     End If
-    If x_needBuild Then
-        Set x_data = D_BuildSiteData(x_posts, Split(D_Str(x_cfg.Item("site").Item("categoryOrder")), "|"), CLng(CDbl(D_Str(x_cfg.Item("site").Item("recentCount")))))
-        If Err.Number <> 0 Then
-            Err.Clear
-            x_needBuild = False
-        End If
-    End If
-    If x_needBuild Then
-        Application("B_Payload") = D_CacheSerialize(x_sig, x_cfg, x_posts, x_moments, x_data)
+    If Err.Number = 0 And x_needLoad Then
+        Application("B_Payload") = x_payload
+        Application("B_CacheStamp") = x_stamp
     End If
 End If
+Err.Clear
 %>

@@ -1,11 +1,11 @@
 <% ' ============================================================================
 ' inc/common.asp - Site initialization + shared helpers (Classic ASP / VBScript).
 '
-'   Includes inc/data.asp (the pure-VBScript data layer) and, once per request:
+'   Includes inc/data.asp and, once per request:
 '     - computes the site base path from SCRIPT_NAME
-'     - loads config.ini + content/posts + site data into g_* globals,
-'       cached in the Application object and refreshed only when the source
-'       files change (cheap mtime/name signature, see below)
+'     - loads the prebuilt inc/site-cache.dat payload into g_* globals,
+'       cached in Application and refreshed only when its file stamp changes
+'   Full content builds are performed locally by scripts/build-cache.vbs.
 '   Then defines the shared helper functions used by the layout includes and
 '   the pages (uiGet/uiFmt, URL builders, UTF-8 URL encoding, asset fixing).
 '
@@ -24,7 +24,7 @@
 ' x_pageTitle / x_extraTail are per-request globals (declared here, at the very
 ' top of the spliced script unit, so they are available to every include and
 ' page that is spliced after this block).
-Dim x_fso, x_sn, x_si, x_catOrderArr, x_pageTitle, x_extraTail, x_sig, x_payload, x_ds
+Dim x_fso, x_sn, x_si, x_catOrderArr, x_pageTitle, x_extraTail, x_stamp, x_payload, x_ds, x_needLoad
 ' NOTE: Request.CodePage is NOT settable in this ASP build (get and set both
 ' raise 800a01b6), so input query params are UTF-8-decoded manually in qGet
 ' below (which reads the raw query string from ServerVariables("QUERY_STRING")).
@@ -38,36 +38,24 @@ If Right(g_Root, 1) <> "\" Then g_Root = g_Root & "\"
 x_sn = Request.ServerVariables("SCRIPT_NAME")
 x_si = InStrRev(x_sn, "/")
 If x_si <= 1 Then g_Base = "" Else g_Base = Mid(x_sn, 1, x_si)
-' --- cached data layer ------------------------------------------------------
-' The full data load (config.ini + content\posts + content\moments + site
-' data) is expensive in this environment (~0.5-1s: per-file ADODB.Stream
-' reads + per-file front-matter parsing + ~300 RegExp objects), so it runs
-' once and is kept in the Application object as ONE serialized string
-' (B_Payload). Everything is a string because this IIS build cannot store
-' non-string values in Application (object store -> type mismatch) and
-' Application.Exists/Count/Lock/Unlock raise error 438; a single key means
-' a single atomic write, so no lock is needed. The payload starts with the
-' D_ContentSignature() (file names + DateLastModified, metadata only, ~50
-' quick FSO reads, never file contents) so the cache is rebuilt on the very
-' next request after any watched file changes: "save and it takes effect"
-' is preserved.
-x_sig = D_ContentSignature(g_Root)
+' --- prebuilt data cache ----------------------------------------------------
+' scripts/build-cache.vbs performs the full content build. Each request checks
+' only the generated file stamp and loads it when Application is empty/stale.
+' Source edits intentionally do not take effect until the builder is run.
+x_stamp = D_CacheFileStamp(g_Root)
 x_payload = D_Str(Application("B_Payload"))
-' NOTE: VBScript "Or"/"And" do NOT short-circuit, so D_CachePayloadSig must
-' only run on a non-empty payload (it would raise on an empty one).
-x_needBuild = (Len(x_payload) = 0)
-If (Not x_needBuild) Then
-    If D_CachePayloadSig(x_payload) <> x_sig Then x_needBuild = True
+x_needLoad = (Len(x_payload) = 0)
+If (Not x_needLoad) Then
+    If D_Str(Application("B_CacheStamp")) <> x_stamp Then x_needLoad = True
 End If
-If x_needBuild Then
-    Set g_Cfg = D_LoadConfig(g_Root)
-    g_Posts = D_LoadPosts(g_Root, "content\posts", D_Str(g_Cfg.Item("site").Item("uncategorized")))
-    g_Moments = D_LoadMoments(g_Root, "content\moments")
-    Set g_Data = D_BuildSiteData(g_Posts, Split(D_Str(g_Cfg.Item("site").Item("categoryOrder")), "|"), CLng(CDbl(D_Str(g_Cfg.Item("site").Item("recentCount")))))
-    x_payload = D_CacheSerialize(x_sig, g_Cfg, g_Posts, g_Moments, g_Data)
-    Application("B_Payload") = x_payload
+If x_needLoad Then
+    x_payload = D_ReadFile(D_CacheFilePath(g_Root))
 End If
 Set x_ds = D_CacheDeSer(x_payload)
+If x_needLoad Then
+    Application("B_Payload") = x_payload
+    Application("B_CacheStamp") = x_stamp
+End If
 Set g_Cfg = x_ds.Item("cfg")
 Set g_Site = g_Cfg.Item("site")
 Set g_Footer = g_Cfg.Item("footer")
@@ -210,6 +198,58 @@ Function uiFmt(key, pairs)
         s = Replace(s, pairs(i), D_Str(pairs(i + 1)))
     Next
     uiFmt = s
+End Function
+
+' --- top-bar date (server-rendered, replaces the old main.js clock) ----------
+' Chinese copy lives in config.ini [ui]: topDateFormat holds the template and
+' weekdayNames is a "|"-separated list starting at Sunday.
+Function topDateText()
+    Dim names, i, dt
+    names = Split(D_Str(uiGet("weekdayNames")), "|")
+    dt = Now
+    i = Weekday(dt) - 1
+    If i < 0 Or i > UBound(names) Then i = 0
+    topDateText = uiFmt("topDateFormat", Array("{y}", CStr(Year(dt)), "{m}", Pad2(Month(dt)), "{d}", Pad2(Day(dt)), "{w}", D_Str(names(i))))
+End Function
+
+Function Pad2(n)
+    If n < 10 Then Pad2 = "0" & CStr(n) Else Pad2 = CStr(n)
+End Function
+
+' --- top nav highlight (server-rendered, replaces the old main.js logic) -----
+' Same rules as before: archives / tags(+tag) / links / moments match their own
+' pages; every other page except post.asp and search.asp counts as "home".
+Function navActive(navKey)
+    Dim sn, p, active
+    ' NOTE: on this IIS build ServerVariables() returns an IStringList object,
+    ' so D_Str() would see an object and yield "". A plain assignment coerces
+    ' it to the expected string (same idiom as x_sn above).
+    sn = Request.ServerVariables("SCRIPT_NAME")
+    p = LCase(sn)
+    active = ""
+    If InStr(p, "/archives.asp") > 0 Then
+        active = "archives"
+    ElseIf InStr(p, "/tags.asp") > 0 Or InStr(p, "/tag.asp") > 0 Then
+        active = "tags"
+    ElseIf InStr(p, "/links.asp") > 0 Then
+        active = "links"
+    ElseIf InStr(p, "/moments.asp") > 0 Then
+        active = "moments"
+    ElseIf InStr(p, "/post.asp") = 0 And InStr(p, "/search.asp") = 0 Then
+        active = "home"
+    End If
+    If active = navKey Then navActive = "active" Else navActive = ""
+End Function
+
+' Full value for the <li class="..."> attribute: optional extra class + active.
+Function navClass(extra, navKey)
+    Dim s
+    s = D_Str(extra)
+    If navActive(navKey) = "active" Then
+        If Len(s) > 0 Then s = s & " "
+        s = s & "active"
+    End If
+    navClass = s
 End Function
 
 Function homeUrl()

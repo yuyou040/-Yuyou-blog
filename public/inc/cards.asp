@@ -19,7 +19,7 @@ Function CardHtml(p)
     Dim q, s
     q = Chr(34)
     s = "                <div class=" & q & "center" & q & ">" & vbCrLf
-    s = s & "                    <img data-original=" & q & hEsc(coverUrl(D_Str(p.Item("cover")))) & q & " />" & vbCrLf
+    s = s & "                    <img src=" & q & hEsc(coverUrl(D_Str(p.Item("cover")))) & q & " loading=" & q & "lazy" & q & " />" & vbCrLf
     s = s & "                    <h4><a href=" & q & hEsc(postUrl(p)) & q & ">" & hEsc(D_Str(p.Item("title"))) & "</a></h4>" & vbCrLf
     s = s & "                    <p>" & hEsc(D_Str(p.Item("brief"))) & "</p>" & vbCrLf
     s = s & "                    <div class=" & q & "xiaobiao" & q & ">" & vbCrLf
@@ -256,11 +256,17 @@ Function TagsTailHtml()
     s = s & "        #tags p:hover { color: var(--primary); text-decoration: underline; }" & nl
     s = s & "    </style>" & nl
     s = s & "    <script>" & nl
-    s = s & "        $(function () {" & nl
-    s = s & "            $(" & Chr(34) & "#tags p" & Chr(34) & ").each(function () {" & nl
-    s = s & "                $(this).addClass(" & Chr(34) & "tags" & Chr(34) & " + (Math.floor(Math.random() * 12) + 1));" & nl
-    s = s & "            });" & nl
-    s = s & "        });" & nl
+    s = s & "        (function () {" & nl
+    s = s & "            function go() {" & nl
+    s = s & "                var ps = document.querySelectorAll('#tags p'), i, n;" & nl
+    s = s & "                for (i = 0; i < ps.length; i++) {" & nl
+    s = s & "                    n = Math.floor(Math.random() * 12) + 1;" & nl
+    s = s & "                    ps[i].className = (ps[i].className ? ps[i].className + ' ' : '') + 'tags' + n;" & nl
+    s = s & "                }" & nl
+    s = s & "            }" & nl
+    s = s & "            if (document.readyState !== 'loading') go();" & nl
+    s = s & "            else document.addEventListener('DOMContentLoaded', go);" & nl
+    s = s & "        })();" & nl
     s = s & "    </script>"
     TagsTailHtml = s
 End Function
@@ -427,8 +433,93 @@ Function MomentsLightboxHtml()
     s = s & "        <a id=" & q & "lightboxNext" & q & " href=" & q & "javascript:;" & q & ">" & ChrW(10095) & "</a>" & vbCrLf
     s = s & "        <span id=" & q & "lightboxCount" & q & "></span>" & vbCrLf
     s = s & "    </div>" & vbCrLf
-    s = s & "    <script type=" & q & "text/javascript" & q & " src=" & q & g_Base & "js/lightbox.js" & q & "></script>"
+    s = s & LightboxScriptHtml()
     MomentsLightboxHtml = s
+End Function
+
+' Vanilla lightbox script (inlined; replaces the old js/lightbox.js, no jQuery).
+' Behaviours kept identical: click a tile -> open from that tile; click the
+' "see more" badge -> open from the 10th image; background / x closes;
+' left/right arrows and Esc work while open. URLs come from DONGTAI_IMAGES.
+Function LightboxScriptHtml()
+    Dim s, nl
+    nl = vbCrLf
+    s = "    <script>" & nl
+    s = s & "    (function () {" & nl
+    s = s & "        function init() {" & nl
+    s = s & "            var box = document.getElementById('lightbox');" & nl
+    s = s & "            if (!box) return;" & nl
+    s = s & "            var img = document.getElementById('lightboxImg');" & nl
+    s = s & "            var cnt = document.getElementById('lightboxCount');" & nl
+    s = s & "            var prev = document.getElementById('lightboxPrev');" & nl
+    s = s & "            var next = document.getElementById('lightboxNext');" & nl
+    s = s & "            var list = [], cur = 0;" & nl
+    s = s & "" & nl
+    s = s & "            function show() {" & nl
+    s = s & "                if (!list.length) return;" & nl
+    s = s & "                img.src = list[cur];" & nl
+    s = s & "                cnt.textContent = (cur + 1) + ' / ' + list.length;" & nl
+    s = s & "                prev.style.display = (list.length > 1 && cur > 0) ? '' : 'none';" & nl
+    s = s & "                next.style.display = (list.length > 1 && cur < list.length - 1) ? '' : 'none';" & nl
+    s = s & "            }" & nl
+    s = s & "            function open(urls, i) {" & nl
+    s = s & "                list = urls || [];" & nl
+    s = s & "                cur = i;" & nl
+    s = s & "                if (cur < 0) cur = 0;" & nl
+    s = s & "                if (cur > list.length - 1) cur = list.length - 1;" & nl
+    s = s & "                box.classList.add('on');" & nl
+    s = s & "                document.body.style.overflow = 'hidden';" & nl
+    s = s & "                show();" & nl
+    s = s & "            }" & nl
+    s = s & "            function close() {" & nl
+    s = s & "                box.classList.remove('on');" & nl
+    s = s & "                img.removeAttribute('src');" & nl
+    s = s & "                document.body.style.overflow = '';" & nl
+    s = s & "            }" & nl
+    s = s & "            function step(d) {" & nl
+    s = s & "                var n = cur + d;" & nl
+    s = s & "                if (n >= 0 && n < list.length) { cur = n; show(); }" & nl
+    s = s & "            }" & nl
+    s = s & "            function urlsOf(el) {" & nl
+    s = s & "                var item = el.closest('.dongtai_item');" & nl
+    s = s & "                if (!item) return [];" & nl
+    s = s & "                var idx = parseInt(item.getAttribute('data-idx'), 10);" & nl
+    s = s & "                return (window.DONGTAI_IMAGES && window.DONGTAI_IMAGES[idx]) || [];" & nl
+    s = s & "            }" & nl
+    s = s & "            function cellIndex(el) {" & nl
+    s = s & "                var cells = el.parentNode.querySelectorAll('.dongtai_cell'), i;" & nl
+    s = s & "                for (i = 0; i < cells.length; i++) { if (cells[i] === el) return i; }" & nl
+    s = s & "                return 0;" & nl
+    s = s & "            }" & nl
+    s = s & "" & nl
+    s = s & "            var bar = document.getElementById('center_bar');" & nl
+    s = s & "            if (bar) {" & nl
+    s = s & "                bar.addEventListener('click', function (e) {" & nl
+    s = s & "                    var cell = e.target.closest('.dongtai_cell');" & nl
+    s = s & "                    if (!cell) return;" & nl
+    s = s & "                    var urls = urlsOf(cell);" & nl
+    s = s & "                    if (!urls.length) return;" & nl
+    s = s & "                    if (e.target.closest('.dongtai_more')) open(urls, 9);" & nl
+    s = s & "                    else open(urls, cellIndex(cell));" & nl
+    s = s & "                });" & nl
+    s = s & "            }" & nl
+    s = s & "            var closeBtn = document.getElementById('lightboxClose');" & nl
+    s = s & "            if (closeBtn) closeBtn.addEventListener('click', function (e) { e.stopPropagation(); close(); });" & nl
+    s = s & "            prev.addEventListener('click', function (e) { e.stopPropagation(); step(-1); });" & nl
+    s = s & "            next.addEventListener('click', function (e) { e.stopPropagation(); step(1); });" & nl
+    s = s & "            box.addEventListener('click', function (e) { if (e.target === box) close(); });" & nl
+    s = s & "            document.addEventListener('keydown', function (e) {" & nl
+    s = s & "                if (!box.classList.contains('on')) return;" & nl
+    s = s & "                if (e.key === 'Escape') close();" & nl
+    s = s & "                else if (e.key === 'ArrowRight') step(1);" & nl
+    s = s & "                else if (e.key === 'ArrowLeft') step(-1);" & nl
+    s = s & "            });" & nl
+    s = s & "        }" & nl
+    s = s & "        if (document.readyState !== 'loading') init();" & nl
+    s = s & "        else document.addEventListener('DOMContentLoaded', init);" & nl
+    s = s & "    })();" & nl
+    s = s & "    </script>"
+    LightboxScriptHtml = s
 End Function
 
 ' --- moments slice for page `page` (mirrors IndexSlice) -----------------------

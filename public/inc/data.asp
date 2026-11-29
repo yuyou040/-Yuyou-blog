@@ -1,11 +1,13 @@
 <% ' ============================================================================
-' inc/data.asp - Runtime data layer (pure VBScript, no ASP intrinsics).
+' inc/data.asp - Data layer shared by IIS and the local cache builder.
 '
-'   - Included by inc/common.asp (ASP pages) and by the cscript unit test.
+'   - Included by ASP pages and loaded by scripts/build-cache.vbs (cscript).
 '   - Every function is parameterized by absolute paths (no hardcoded root),
 '     so it runs identically under IIS and under cscript.
+'   - Full content builds run only in build-cache.vbs; ASP requests load the
+'     generated inc/site-cache.dat payload through D_CacheFilePath().
 '   - This file must stay PURE ASCII: all Chinese text is read from
-'     config.ini / content/posts/*.html (UTF-8) at runtime, never literal.
+'     config.ini / content/posts/*.html (UTF-8) at build time, never literal.
 '   - All file IO goes through ADODB.Stream (UTF-8) to bypass the ANSI
 '     codepage and match the Node/static build byte behavior.
 '   - NOTE: the functions below and the header comment share a single
@@ -202,6 +204,30 @@ Function D_ReadFile(path)
     Set stm = Nothing
 End Function
 
+' --- prebuilt application-cache file ---------------------------------------
+Function D_CacheFilePath(rootDir)
+    Dim fso
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    D_CacheFilePath = fso.BuildPath(rootDir, "inc\site-cache.dat")
+    Set fso = Nothing
+End Function
+
+Function D_CacheFileStamp(rootDir)
+    Dim fso, path, f
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    path = D_CacheFilePath(rootDir)
+    If Not fso.FileExists(path) Then
+        Err.Raise vbObjectError + 770, "D_CacheFileStamp", "Prebuilt cache missing. Run: cscript //nologo scripts\build-cache.vbs"
+    End If
+    Set f = fso.GetFile(path)
+    If f.Size = 0 Then
+        Err.Raise vbObjectError + 771, "D_CacheFileStamp", "Prebuilt cache is empty. Run: cscript //nologo scripts\build-cache.vbs"
+    End If
+    D_CacheFileStamp = CStr(f.DateLastModified) & "|" & CStr(f.Size)
+    Set f = Nothing
+    Set fso = Nothing
+End Function
+
 ' --- INI parsing ([section] + key=value ; ; and # are comments) -------------
 Function D_IniParse(text)
     Dim lines, i, line, sec, p, k, v, d
@@ -298,13 +324,11 @@ Function D_LoadConfig(rootDir)
     Set D_LoadConfig = cfg
 End Function
 
-' --- content signature (cheap invalidation key for the Application cache) ---
+' --- content signature (embedded in the prebuilt cache payload) --------------
 ' Concatenates file name + DateLastModified (metadata only, never file
 ' contents) of config.ini and of every file in content\posts /
 ' content\moments (names sorted first, so adds/deletes/renames/edits all
-' change the signature). Costs ~50 quick FSO metadata reads (~5-10ms), so
-' it can run once per request while the expensive data load runs only when
-' the content actually changes.
+' change the signature). Runs only in scripts/build-cache.vbs, not per request.
 Function D_ContentSignature(rootDir)
     Dim fso, cfgPath, f, d, dirs, dir, i, j, n, names, sig
     Set fso = CreateObject("Scripting.FileSystemObject")
@@ -979,7 +1003,7 @@ Function D_CacheDeSer(payload)
     pos = 1
     ' NOTE: must be an assignment - a bare parenthesized call statement
     ' ("D_ReadField(payload, pos)") is a compile error in this VBScript build.
-    x_sigchk = D_ReadField(payload, pos)  ' sig (caller already compared it)
+    x_sigchk = D_ReadField(payload, pos)  ' embedded build-time signature
     Set res = D_NewDict
     Set cfg = D_NewDict
     cfg.Add "site", D_DeSerDict(D_ReadField(payload, pos))

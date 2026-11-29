@@ -1,10 +1,8 @@
 # Yuyou'blog（动态 Classic ASP 版）
 
-纯**动态** Classic ASP（VBScript）博客：每个页面都是实时 `.asp`，在请求时读取
-`content/posts/*.html` 与 `config.ini`，服务端渲染。**无构建步骤、无 Node、无数据库、无后台**。
+纯**动态** Classic ASP（VBScript）博客：每个页面都是实时 `.asp`，服务端基于本地预构建的数据缓存渲染。**无 Node、无数据库、无后台**；文章、动态或配置更新后需运行一次缓存构建命令，请求端不再读取和解析全部内容文件。
 
-由原纯静态构建版（`build.vbs` + `themes/` 模板 → `public/` 静态文件）改造而来。
-旧的静态构建工具已移除，**整个项目只保留 `public/`（站点根）+ `scripts/setup-iis.ps1`（部署脚本）**。
+由原纯静态构建版（`build.vbs` + `themes/` 模板 → `public/` 静态文件）改造而来。当前保留 `public/`（站点根）、`scripts/build-cache.vbs`（本地数据构建）与 `scripts/setup-iis.vbs`（IIS 部署）。
 
 ## 目录结构（`public/` 即 IIS 站点根）
 
@@ -24,13 +22,32 @@ public/
 ├── web.config           # IIS 站点配置（默认文档 / 禁下载 / 禁目录浏览）
 ├── inc/
 │   ├── common.asp       # 站点初始化（每请求一次）+ 公共助手（uiGet/URL/编码等）
-│   ├── data.asp         # 纯 VBScript 数据层（D_LoadConfig/D_LoadPosts/D_BuildSiteData…）
+│   ├── data.asp         # 纯 VBScript 数据层（构建器与 ASP 运行时共用）
+│   ├── site-cache.dat   # 本地构建生成的完整数据缓存（不要手改）
 │   ├── cards.asp        # 渲染函数（卡片/分页/左右栏/标签云…）+ 过滤函数
 │   └── head/header/leftbar/rightbar/footer.asp   # 布局公共块
 ├── content/posts/       # 文章源文件（front matter + HTML 正文，UTF-8 无 BOM）
 ├── content/moments/     # 动态源文件（front matter + 短文本正文，UTF-8 无 BOM）
-└── css/ js/ img/ ueditor/    # 静态资源（CSS/JS/图片/正文内嵌图）
 ```
+
+## 本地数据构建
+
+文章、动态、`config.ini` 等内容更新后，运行构建命令生成数据缓存：
+
+```text
+cscript //nologo scripts\build-cache.vbs
+```
+
+- **前置**：`cscript` 是 Windows 自带的 Windows Script Host，无需安装 Node 或其他工具。
+- **执行位置**：在项目根目录（含 `scripts/` 与 `public/` 的目录）执行；脚本通过自身位置推导路径，也可用绝对路径调用：
+  ```text
+  cscript //nologo "F:\Yuyou-blog-static\scripts\build-cache.vbs"
+  ```
+- **构建内容**：复用 `inc/data.asp`，完成内容读取、front matter 解析、排序、统计、序列化及回读校验，生成 `public/inc/site-cache.dat`。
+- **成功输出**：打印 `Cache built: <路径>` 与 `Payload chars: <数量>`，退出码 `0`。
+- **失败处理**：打印 `Build failed - ...` 并返回非零退出码；旧缓存保留，站点不受影响。
+- **生效方式**：构建完成后**刷新浏览器即可看到更新，无需重启 IIS**。ASP 请求只检查并载入缓存文件；**未重新构建前，站点会继续使用旧缓存**；缓存缺失或损坏时页面会明确报错，不会在请求中自动重建。
+- **需重新构建的场景**：新增/修改/删除 `content/posts/`、`content/moments/` 下的文件，或修改 `config.ini`。
 
 ### 页面 URL 约定
 
@@ -50,22 +67,27 @@ public/
 
 前置：IIS 已安装 **ASP 角色服务**（服务器管理器 → 添加角色和功能 → IIS → 开发工具 → **ASP**）。
 
-```powershell
-# 管理员 PowerShell：把站点指向 public/（端口自定）
-$env:windir\System32\inetsrv\appcmd.exe add site /name:YuyouBlog /path:"F:\Yuyou-blog-static\public" /port:8080
-# 或：powershell -ExecutionPolicy Bypass -File scripts\setup-iis.ps1 -Port 8080
+```text
+# 管理员命令行：一键部署（会先自动构建缓存，再建站点）
+cscript //nologo scripts\setup-iis.vbs [端口] [站点名]
+
+# 或手动执行（端口自定）：
+cscript //nologo scripts\build-cache.vbs
+%windir%\System32\inetsrv\appcmd.exe add site /name:YuyouBlog /path:"F:\Yuyou-blog-static\public" /port:8080
 ```
+
+> 部署脚本需以管理员身份运行（右键命令提示符 → 以管理员身份运行）。`cscript` 为 Windows 自带，无需 PowerShell 执行策略放行。
 
 要点：
 - 站点物理路径指向 `public/`。
 - Classic ASP 默认在 IIS 7.5+ 被禁用，需开关 `HKLM\SOFTWARE\Microsoft\InetStp\ASP\EnableASP = 1` 并回收应用池（脚本已处理）。
 - `.asp` 由 IIS **全局** `asp.dll` 处理器执行，`web.config` 无需再注册 handler。
-- `public\web.config`：默认文档 `index.asp`；禁目录浏览；禁 `config.ini` / `*.html`（文章源）直接下载；用 `requestFiltering/hiddenSegments` 禁 `/inc`、`/content`、`/_prewarm.asp` 直接访问。
-- 站点只读（不写盘），可对外暴露。
+- `public\web.config`：默认文档 `index.asp`；禁目录浏览；禁 `config.ini` / `*.html`（文章源）直接下载；用 `requestFiltering/hiddenSegments` 禁 `/inc`、`/content`、`/_prewarm.asp` 直接访问，生成的 `inc/site-cache.dat` 因此也无法通过 URL 下载。
+- ASP 运行时不写盘；只有本地构建器和部署脚本会生成缓存文件。
 
 ## 新增 / 修改文章
 
-编辑 `content/posts/<日期>-<slug>.html`（**UTF-8 无 BOM**）。**保存即生效，无构建步骤**。
+编辑 `content/posts/<日期>-<slug>.html`（**UTF-8 无 BOM**）。**保存后执行 `cscript //nologo scripts\build-cache.vbs` 更新站点**。
 
 ```html
 ---
@@ -96,7 +118,7 @@ slug: my-new-post
 
 ## 新增动态
 
-在 `content/moments/` 下新建一个 `.html`（**UTF-8 无 BOM**），保存即生效：
+在 `content/moments/` 下新建一个 `.html`（**UTF-8 无 BOM**），保存后执行 `cscript //nologo scripts\build-cache.vbs` 重新构建：
 
 ```html
 ---
@@ -113,7 +135,7 @@ image: img/xxx.jpg
 
 ## 修改站点配置
 
-编辑 `config.ini`（**UTF-8 无 BOM**），保存即生效：
+编辑 `config.ini`（**UTF-8 无 BOM**），保存后执行 `cscript //nologo scripts\build-cache.vbs` 重新构建：
 - `[site]` 标题/副标题/作者/头像/`perPage`/`recentCount`/`momentsPerPage`（动态页每页条数）/`categoryOrder`（`|` 分隔）/`uncategorized`
 - `[footer]` 底栏版权与动力说明
 - `[ui]` 全部中文文案（占位符 `{type}`/`{name}`/`{n}`/`{kw}` 运行时替换）
@@ -143,15 +165,3 @@ image: img/xxx.jpg
 - `*.ini` / `*.html`（文章源）禁直接下载；目录浏览关闭。
 - `post.asp?f=` 走白名单（`FindPostByFile` 只接受已加载的文章文件名），不解析任意路径。
 - 正文渲染前对字面 `<%` 转义，防注入执行。
-
-## 与原站 / 静态版的行为对照
-
-| 原站功能 | 本版处理 |
-|---|---|
-| 分页列表 | 服务端 `index.asp?page=N`（静态版是 `index-N.html`） |
-| 文章详情 | `post.asp?f=`（静态版是 `posts/<file>.html`） |
-| 归档 / 标签 / 分类 | 服务端 `?year=` / `?name=`（静态版是分文件） |
-| 站内搜索 | 服务端 `search.asp?q=`（静态版是客户端 `search-index.js`） |
-| 懒加载 / 夜间模式 / 回到顶部 | 保留（jquery.lazyload + main.js） |
-| 字数/分类/标签统计 | 每请求从 `content/posts/` 实时计算 |
-| 后台登录 / UEditor 编辑器 | 不存在（内容直接编辑 `content/posts/`） |
