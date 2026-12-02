@@ -1,0 +1,12 @@
+# GitHub Linguist: classify application source explicitly.
+*.asp linguist-language=Classic-ASP
+*.asa linguist-language=Classic-ASP
+*.vbs linguist-language=VBScript
+*.css linguist-language=CSS
+*.html linguist-language=HTML
+
+# Posts and moments are authored content, not application source code.
+content/** linguist-documentation
+
+# Project documentation.
+README*.md linguist-documentation
