@@ -2,17 +2,17 @@
 ' setup-iis.vbs - IIS one-shot deploy for the DYNAMIC ASP site
 ' (run AS ADMINISTRATOR)
 '
-'   cscript //nologo scripts\setup-iis.vbs
-'   cscript //nologo scripts\setup-iis.vbs 8080
-'   cscript //nologo scripts\setup-iis.vbs 8080 YuyouBlog
+'   cscript //nologo setup-iis.vbs
+'   cscript //nologo setup-iis.vbs 8080
+'   cscript //nologo setup-iis.vbs 8080 YuyouBlog
 '
 ' Creates ONE site:
-'   <SiteName> -> <project>\public   (default port 8080, name YuyouBlog)
+'   <SiteName> -> <repository root>   (default port 8080, name YuyouBlog)
 '
-'   public/ is the live site root: index.asp, post.asp, ... render
-'   server-side from the prebuilt inc/site-cache.dat payload. The local
-'   build-cache.vbs command parses content/posts + config.ini. .asp runs
-'   via the IIS-global handler (web.config does NOT register it);
+'   The repository root is the live site root: index.asp, post.asp, ...
+'   render server-side from the prebuilt inc/site-cache.dat payload. The
+'   local build-cache.vbs command parses content/posts + config.ini. .asp
+'   runs via the IIS-global handler (web.config does NOT register it);
 '   web.config sets the default document, disables directory browsing,
 '   and blocks raw access to config.ini / *.html / inc/ / content/ /
 '   _prewarm.asp.
@@ -47,8 +47,8 @@ If WScript.Arguments.Count >= 2 Then x_siteName = WScript.Arguments(1)
 
 ' --- paths (derived from script location, not the current directory) ---
 x_script = WScript.ScriptFullName
-x_root = x_fso.GetParentFolderName(x_fso.GetParentFolderName(x_script))
-x_webRoot = x_fso.BuildPath(x_root, "public")
+x_root = x_fso.GetParentFolderName(x_script)
+x_webRoot = x_root
 x_appcmd = x_fso.BuildPath(x_wsh.ExpandEnvironmentStrings("%windir%"), "System32\inetsrv\appcmd.exe")
 x_aspDll = x_fso.BuildPath(x_wsh.ExpandEnvironmentStrings("%windir%"), "System32\inetsrv\asp.dll")
 x_cscript = x_fso.BuildPath(x_wsh.ExpandEnvironmentStrings("%windir%"), "System32\cscript.exe")

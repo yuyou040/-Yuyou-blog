@@ -1,169 +1,188 @@
-# Yuyou'blog（动态 Classic ASP 版）
+# Yuyou'blog — Dynamic Classic ASP Blog
 
-> **部署环境**：本项目为 Classic ASP 站点，需要 **Windows + IIS**（启用 ASP 组件）。不支持 GitHub Pages、Vercel、Netlify 等静态托管平台，也不支持 Linux/macOS。Clone 后请按下方「部署」章节的步骤在本机 IIS 上运行。
+**English** | [简体中文](README.zh-CN.md)
 
-纯**动态** Classic ASP（VBScript）博客：每个页面都是实时 `.asp`，服务端基于本地预构建的数据缓存渲染。**无 Node、无数据库、无后台**；文章、动态或配置更新后需运行一次缓存构建命令，请求端不再读取和解析全部内容文件。
+> **Runtime requirement:** This is a Classic ASP application and requires **Windows + IIS** with the ASP role service enabled. It cannot run on GitHub Pages, Vercel, Netlify, Linux, or macOS. After cloning, follow the [Deployment](#deployment-iis-single-site) section to run it locally in IIS.
 
-由原纯静态构建版（`build.vbs` + `themes/` 模板 → `public/` 静态文件）改造而来。当前保留 `public/`（站点根）、`scripts/build-cache.vbs`（本地数据构建）与 `scripts/setup-iis.vbs`（IIS 部署）。
+A fully dynamic Classic ASP (VBScript) blog. Every page is rendered from a locally prebuilt data cache. There is **no Node.js, database, admin panel, or client-side framework**. After changing posts, moments, or configuration, run one cache-build command; incoming requests no longer read and parse every content file.
 
-## 目录结构（`public/` 即 IIS 站点根）
+The repository root is also the IIS site root. It contains the application, content, `build-cache.vbs` for local data builds, and `setup-iis.vbs` for IIS deployment.
 
-```
-public/
-├── index.asp            # 首页（服务端分页 ?page=N，每页 [site]perPage 篇）
-├── post.asp             # 文章详情（?f=<文件名>，白名单校验，正文图片自动改相对路径）
-├── archives.asp         # 归档（?year=YYYY 分年；缺省全部，按年倒序）
-├── category.asp         # 分类列表（?name=<UTF-8 编码>）
-├── tag.asp              # 标签列表（?name=<UTF-8 编码>）
-├── tags.asp             # 标签云（随机字号/配色）
-├── search.asp           # 服务端全文搜索（?q=<UTF-8 编码>，标题/简介/标签/正文）
-├── links.asp            # 友链（config.ini [links.N]）
-├── moments.asp          # 动态（朋友圈风格短动态流，数据来自 content/moments/）
-├── notfound.asp         # 404 页
-├── config.ini           # 站点配置（UTF-8 无 BOM）
-├── web.config           # IIS 站点配置（默认文档 / 禁下载 / 禁目录浏览）
+## Project Structure
+
+```text
+.
+├── build-cache.vbs       # Build the local data cache
+├── setup-iis.vbs         # One-command IIS deployment (run as administrator)
+├── index.asp             # Home page with server-side pagination (?page=N)
+├── post.asp              # Post detail (?f=<filename>, whitelist validated)
+├── archives.asp          # Archives, optionally filtered by ?year=YYYY
+├── category.asp          # Posts by category (?name=<UTF-8 encoded>)
+├── tag.asp               # Posts by tag (?name=<UTF-8 encoded>)
+├── tags.asp              # Tag cloud
+├── search.asp            # Server-side full-text search (?q=<UTF-8 encoded>)
+├── links.asp             # Friend links from config.ini [links.N]
+├── moments.asp           # Social-style moments feed
+├── notfound.asp          # Informational 404 page
+├── config.ini            # Site configuration (UTF-8 without BOM)
+├── web.config            # IIS default document and access restrictions
 ├── inc/
-│   ├── common.asp       # 站点初始化（每请求一次）+ 公共助手（uiGet/URL/编码等）
-│   ├── data.asp         # 纯 VBScript 数据层（构建器与 ASP 运行时共用）
-│   ├── site-cache.dat   # 本地构建生成的完整数据缓存（不要手改）
-│   ├── cards.asp        # 渲染函数（卡片/分页/左右栏/标签云…）+ 过滤函数
-│   └── head/header/leftbar/rightbar/footer.asp   # 布局公共块
-├── content/posts/       # 文章源文件（front matter + HTML 正文，UTF-8 无 BOM）
-├── content/moments/     # 动态源文件（front matter + 短文本正文，UTF-8 无 BOM）
+│   ├── common.asp        # Request initialization and shared helpers
+│   ├── data.asp          # VBScript data layer shared by builder and runtime
+│   ├── cards.asp         # Rendering helpers and inline interactive scripts
+│   └── head/header/leftbar/rightbar/footer.asp
+├── content/posts/        # Posts: front matter + HTML body
+├── content/moments/      # Moments: front matter + plain-text body
+├── css/ img/             # Static assets
+└── ueditor/              # Images embedded in post bodies
 ```
 
-## 本地数据构建
+`inc/site-cache.dat` is a generated build artifact and is intentionally ignored by Git.
 
-文章、动态、`config.ini` 等内容更新后，运行构建命令生成数据缓存：
+## Build the Data Cache
+
+After changing posts, moments, or `config.ini`, run this command from the repository root:
 
 ```text
-cscript //nologo scripts\build-cache.vbs
+cscript //nologo build-cache.vbs
 ```
 
-- **前置**：`cscript` 是 Windows 自带的 Windows Script Host，无需安装 Node 或其他工具。
-- **执行位置**：在项目根目录（含 `scripts/` 与 `public/` 的目录）执行；脚本通过自身位置推导路径，也可用绝对路径调用：
+- **Prerequisite:** `cscript` is included with Windows Script Host; Node.js and other dependencies are not required.
+- **Path resolution:** The script derives the site root from its own location, so it can also be invoked by absolute path:
   ```text
-  cscript //nologo "F:\Yuyou-blog-static\scripts\build-cache.vbs"
+  cscript //nologo "F:\Yuyou-blog-static\public\build-cache.vbs"
   ```
-- **构建内容**：复用 `inc/data.asp`，完成内容读取、front matter 解析、排序、统计、序列化及回读校验，生成 `public/inc/site-cache.dat`。
-- **成功输出**：打印 `Cache built: <路径>` 与 `Payload chars: <数量>`，退出码 `0`。
-- **失败处理**：打印 `Build failed - ...` 并返回非零退出码；旧缓存保留，站点不受影响。
-- **生效方式**：构建完成后**刷新浏览器即可看到更新，无需重启 IIS**。ASP 请求只检查并载入缓存文件；**未重新构建前，站点会继续使用旧缓存**；缓存缺失或损坏时页面会明确报错，不会在请求中自动重建。
-- **需重新构建的场景**：新增/修改/删除 `content/posts/`、`content/moments/` 下的文件，或修改 `config.ini`。
+- **Build process:** Reuses `inc/data.asp` to load content, parse front matter, sort and aggregate data, serialize the cache, and verify it by reading it back.
+- **Output:** `inc/site-cache.dat`.
+- **Success:** Prints `Cache built: <path>` and `Payload chars: <count>`, then exits with code `0`.
+- **Failure:** Prints `Build failed - ...` and exits nonzero. The previous cache is preserved.
+- **Activation:** Refresh the browser after a successful build; IIS does not need to be restarted. Until then, the site continues serving the previous cache. A missing or invalid cache produces an explicit error rather than a request-time rebuild.
 
-### 页面 URL 约定
+Rebuild after adding, editing, or deleting files under `content/posts/` or `content/moments/`, or after changing `config.ini`.
 
-| 页面 | URL |
+## Page URLs
+
+| Page | URL |
 |---|---|
-| 首页 | `index.asp`（`?page=N` 翻页，第 1 页无参数） |
-| 文章 | `post.asp?f=<文件名>` |
-| 归档 | `archives.asp`（`?year=YYYY`） |
-| 标签云 | `tags.asp` |
-| 标签列表 | `tag.asp?name=<UTF-8 编码>` |
-| 分类列表 | `category.asp?name=<UTF-8 编码>` |
-| 搜索 | `search.asp?q=<UTF-8 编码>` |
-| 友链 | `links.asp` |
-| 动态 | `moments.asp`（朋友圈风格；`?page=N` 分页，每页 `[site]momentsPerPage` 条；按 `content/moments/` 内文件时间倒序） |
+| Home | `index.asp` (`?page=N`; page 1 has no parameter) |
+| Post | `post.asp?f=<filename>` |
+| Archives | `archives.asp` (`?year=YYYY`) |
+| Tag cloud | `tags.asp` |
+| Tag list | `tag.asp?name=<UTF-8 encoded>` |
+| Category list | `category.asp?name=<UTF-8 encoded>` |
+| Search | `search.asp?q=<UTF-8 encoded>` |
+| Friend links | `links.asp` |
+| Moments | `moments.asp` (`?page=N`) |
 
-## 部署（IIS，单站点）
+## Deployment (IIS, Single Site)
 
-前置：IIS 已安装 **ASP 角色服务**（服务器管理器 → 添加角色和功能 → IIS → 开发工具 → **ASP**）。
+Install the IIS **ASP** role service first: Server Manager → Add Roles and Features → Web Server (IIS) → Application Development → **ASP**.
+
+Run the deployment script from an **elevated** command prompt:
 
 ```text
-# 管理员命令行：一键部署（会先自动构建缓存，再建站点）
-cscript //nologo scripts\setup-iis.vbs [端口] [站点名]
+cscript //nologo setup-iis.vbs [port] [siteName]
+```
 
-# 或手动执行（端口自定）：
-cscript //nologo scripts\build-cache.vbs
+Defaults are port `8080` and site name `YuyouBlog`. The script builds the cache, enables Classic ASP, recreates the named IIS site, and recycles the application pool.
+
+Manual alternative:
+
+```text
+cscript //nologo build-cache.vbs
 %windir%\System32\inetsrv\appcmd.exe add site /name:YuyouBlog /path:"F:\Yuyou-blog-static\public" /port:8080
 ```
 
-> 部署脚本需以管理员身份运行（右键命令提示符 → 以管理员身份运行）。`cscript` 为 Windows 自带，无需 PowerShell 执行策略放行。
+Important details:
 
-要点：
-- 站点物理路径指向 `public/`。
-- Classic ASP 默认在 IIS 7.5+ 被禁用，需开关 `HKLM\SOFTWARE\Microsoft\InetStp\ASP\EnableASP = 1` 并回收应用池（脚本已处理）。
-- `.asp` 由 IIS **全局** `asp.dll` 处理器执行，`web.config` 无需再注册 handler。
-- `public\web.config`：默认文档 `index.asp`；禁目录浏览；禁 `config.ini` / `*.html`（文章源）直接下载；用 `requestFiltering/hiddenSegments` 禁 `/inc`、`/content`、`/_prewarm.asp` 直接访问，生成的 `inc/site-cache.dat` 因此也无法通过 URL 下载。
-- ASP 运行时不写盘；只有本地构建器和部署脚本会生成缓存文件。
+- Point the site's physical path at the repository root. On the current machine this is `F:\Yuyou-blog-static\public`.
+- The script sets `HKLM\SOFTWARE\Microsoft\InetStp\ASP\EnableASP = 1` for IIS 7.5+.
+- `.asp` is handled by IIS's global `asp.dll` mapping; `web.config` does not register another handler.
+- `web.config` disables directory browsing and blocks direct access to `/inc`, `/content`, `/_prewarm.asp`, `config.ini`, and source `*.html` files.
+- ASP requests do not write to disk. Only the local builder and deployment script generate the cache.
 
-## 新增 / 修改文章
+## Add or Edit a Post
 
-编辑 `content/posts/<日期>-<slug>.html`（**UTF-8 无 BOM**）。**保存后执行 `cscript //nologo scripts\build-cache.vbs` 更新站点**。
+Create or edit `content/posts/<date>-<slug>.html` using **UTF-8 without BOM**, then run `cscript //nologo build-cache.vbs`.
 
 ```html
 ---
 id: 83
-title: "我的新文章"
+title: "My new post"
 date: 2026-11-06
-category: 技术向
+category: Technology
 tags: Vue,TypeScript
-brief: "一句话简介"
+brief: "A short summary"
 cover: img/my-cover.jpg
 slug: my-new-post
 ---
-<p>正文 HTML……（可用任意编辑器写，或从 UEditor 导出粘贴）</p>
+<p>HTML body...</p>
 ```
 
-| 字段 | 必填 | 说明 |
+| Field | Required | Description |
 |---|---|---|
-| `title` | 是 | 标题（自动 HTML 转义，可放心用引号/尖括号） |
-| `date` | 是 | `YYYY-MM-DD`，决定排序与文件名 |
-| `category` | 否 | 分类；新分类自动追加 |
-| `tags` | 否 | 逗号分隔，第一个作为卡片上的主标签 |
-| `brief` | 否 | 列表页简介（换行折叠为空格） |
-| `cover` | 否 | 封面图，相对站点根（`img/...`） |
-| `slug` | 否 | URL 片段，缺省从 title 生成 |
-| `id` | 否 | 存档用；同日期文章按 id 降序 |
+| `title` | Yes | Post title; HTML-escaped during rendering |
+| `date` | Yes | `YYYY-MM-DD`; controls ordering |
+| `category` | No | New categories are added automatically |
+| `tags` | No | Comma-separated; the first tag appears on the card |
+| `brief` | No | Summary shown on list pages |
+| `cover` | No | Cover image relative to the site root |
+| `slug` | No | Optional URL fragment |
+| `id` | No | Used to order posts sharing the same date |
 
-正文图片（运行时自动处理）：`img/...`、`ueditor/...`、旧绝对路径 → 改写为当前页正确的相对路径；外链保持原样。
+At runtime, local body-image paths such as `img/...` and `ueditor/...` are rewritten to valid relative URLs. External image URLs are preserved.
 
-## 新增动态
+## Add a Moment
 
-在 `content/moments/` 下新建一个 `.html`（**UTF-8 无 BOM**），保存后执行 `cscript //nologo scripts\build-cache.vbs` 重新构建：
+Create an `.html` file under `content/moments/` using **UTF-8 without BOM**, then rebuild the cache.
 
 ```html
 ---
 date: 2026-11-17 08:05
-image: img/xxx.jpg
+image: img/example.jpg
 ---
-动态正文（纯文本，换行保留；`<` 等字符自动转义）
+Plain-text moment body. Line breaks are preserved and HTML-sensitive characters are escaped.
 ```
 
-- `date` 必填，`YYYY-MM-DD HH:MM`（`HH:MM` 可省略）；时间显示为「今天/昨天 + 时分」或「日期 + 时分」
-- `image` 可选，多张图用英文逗号分隔（相对站点根 `img/...`），最多展示 9 张：1 张大图 / 2 张并排 / 3~9 张九宫格，超过 9 张第 9 格显示「查看更多」
-- 文件名以 `_` 或 `.` 开头的会被忽略（`_template.html` 即模板）
-- 动态按 `date` 倒序排列；列表分页 `?page=N`，每页条数由 `[site]momentsPerPage` 控制（缺省 10）；首页/侧栏统计不受动态影响
+- `date` is required: `YYYY-MM-DD HH:MM`; the time portion is optional.
+- `image` is optional. Separate multiple images with commas. Up to nine tiles are displayed; additional images are available through the lightbox.
+- Files beginning with `_` or `.` are ignored, including `_template.html`.
+- Moments are sorted newest first. `[site]momentsPerPage` controls feed pagination.
 
-## 修改站点配置
+## Site Configuration
 
-编辑 `config.ini`（**UTF-8 无 BOM**），保存后执行 `cscript //nologo scripts\build-cache.vbs` 重新构建：
-- `[site]` 标题/副标题/作者/头像/`perPage`/`recentCount`/`momentsPerPage`（动态页每页条数）/`categoryOrder`（`|` 分隔）/`uncategorized`
-- `[footer]` 底栏版权与动力说明
-- `[ui]` 全部中文文案（占位符 `{type}`/`{name}`/`{n}`/`{kw}` 运行时替换）
-- `[links.N]` 友链（`name`/`url`/`avatar`，N 从 1 连续编号，可增删）
+Edit `config.ini` using **UTF-8 without BOM**, then rebuild the cache.
 
-## 编码约定（重要）
+- `[site]`: title, subtitle, author, avatar, page sizes, recent-post count, category order, and uncategorized label
+- `[footer]`: copyright and footer text
+- `[ui]`: interface text and runtime placeholders such as `{type}`, `{name}`, `{n}`, and `{kw}`
+- `[links.N]`: friend links with `name`, `url`, and `avatar`; numbering starts at 1
 
-| 文件 | 编码 |
+## Encoding Rules
+
+| File type | Encoding |
 |---|---|
-| `*.asp`（页面 + `inc/`） | **纯 ASCII**（代码全英文；中文一律来自 `config.ini [ui]` 与 `content/posts`） |
-| `config.ini` / `content/posts/*.html` | **UTF-8 无 BOM** |
-| HTTP 输出 | **UTF-8**（页面内设 `Response.CodePage=65001` + `Response.Charset=utf-8`） |
+| `*.asp`, including `inc/` | **ASCII only**; Chinese text comes from `config.ini [ui]` and content files |
+| `config.ini`, `content/posts/*.html`, `content/moments/*.html` | **UTF-8 without BOM** |
+| HTTP output | **UTF-8** via `Response.CodePage=65001` and `Response.Charset=utf-8` |
 
-## 本 IIS 环境实测的运行时约束（重要）
+## IIS-Specific Constraints
 
-以下为本机 IIS 10 实测踩坑，代码已按此规避，改动时请保留：
+These behaviors were verified on the current IIS 10 installation. Preserve the existing workarounds when modifying the application:
 
-1. **变量名不能以下划线开头** —— `Dim _x` / `Dim __x` 触发编译错误 `800a0408`（Invalid character）。内部变量统一用 `x_` 前缀（如 `x_fso`），`g_*`（全局）、`D_*`（数据层函数）不受影响。
-2. **`Request.CodePage` 不可读写**（`800a01b6`）—— 查询参数不依赖它，改为从 `ServerVariables("QUERY_STRING")` 取原始串，用 `Utf8UrlDecode`（`inc/common.asp`，纯 VBScript 位运算）手工 UTF-8 解码；`Response.CodePage` 正常可用。
-3. **`Server.MapPath("")` 在含中文/空格路径上报 `ASP 0171`** —— 页面内站点根改用 `ServerVariables("APPL_PHYSICAL_PATH")`；`_prewarm.asp` 在 `Application_OnStart` 中无 `Request`，改用 `Server.MapPath("/")`（该写法可用）。
-4. **`<location><handlers><clear/></handlers></location>` 触发 `500.19`** —— 故不使用 location 块；`inc/`、`content/`、`_prewarm.asp` 改由 `web.config` 的 `requestFiltering/hiddenSegments` 拦截（实测返回 404），`*.ini`/`*.html` 另由 MIME 移除拦截。
-5. **`httpErrors` 的 `responseMode="ExecuteURL"` 未生效** —— 404 现为 IIS 默认页；如需自定义 404，可在 IIS 站点「错误页」手动将 404 指向 `/notfound.asp`。
+1. **Variable names must not begin with an underscore.** Names such as `Dim _x` cause compilation error `800a0408`; internal variables use the `x_` prefix instead.
+2. **`Request.CodePage` is not readable or writable** (`800a01b6`). Query strings are read from `ServerVariables("QUERY_STRING")` and decoded with the custom `Utf8UrlDecode` implementation in `inc/common.asp`.
+3. **`Server.MapPath("")` fails with `ASP 0171` on paths containing Chinese characters or spaces.** Normal requests use `ServerVariables("APPL_PHYSICAL_PATH")`; `_prewarm.asp` uses `Server.MapPath("/")` because `Request` is unavailable during `Application_OnStart`.
+4. **`<location><handlers><clear/></handlers></location>` causes `500.19`.** Access restrictions therefore use `requestFiltering/hiddenSegments` in `web.config`.
+5. **`httpErrors` with `responseMode="ExecuteURL"` does not activate `notfound.asp`.** Configure the site's 404 error page manually in IIS if a custom error page is required.
 
-## 安全
+## Security
 
-- 无数据库、无后台、无登录页；内容直接编辑 `content/posts/`。
-- `*.ini` / `*.html`（文章源）禁直接下载；目录浏览关闭。
-- `post.asp?f=` 走白名单（`FindPostByFile` 只接受已加载的文章文件名），不解析任意路径。
-- 正文渲染前对字面 `<%` 转义，防注入执行。
+- No database, administrator panel, or login endpoint.
+- Direct downloads of configuration and source content are blocked; directory browsing is disabled.
+- `post.asp?f=` accepts only filenames present in the loaded post whitelist.
+- Literal `<%` sequences in post bodies are escaped before rendering.
+
+## License
+
+Released under the [MIT License](LICENSE).

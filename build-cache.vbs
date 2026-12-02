@@ -8,8 +8,8 @@ On Error Resume Next
 
 Set x_fso = CreateObject("Scripting.FileSystemObject")
 B_Check "create filesystem object"
-x_root = x_fso.GetParentFolderName(x_fso.GetParentFolderName(WScript.ScriptFullName))
-x_webRoot = x_fso.BuildPath(x_root, "public")
+x_root = x_fso.GetParentFolderName(WScript.ScriptFullName)
+x_webRoot = x_root
 x_dataPath = x_fso.BuildPath(x_webRoot, "inc\data.asp")
 
 x_source = B_ReadUtf8(x_dataPath)
