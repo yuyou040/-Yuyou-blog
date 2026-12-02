@@ -1,5 +1,7 @@
 # Yuyou'blog（动态 Classic ASP 版）
 
+> **部署环境**：本项目为 Classic ASP 站点，需要 **Windows + IIS**（启用 ASP 组件）。不支持 GitHub Pages、Vercel、Netlify 等静态托管平台，也不支持 Linux/macOS。Clone 后请按下方「部署」章节的步骤在本机 IIS 上运行。
+
 纯**动态** Classic ASP（VBScript）博客：每个页面都是实时 `.asp`，服务端基于本地预构建的数据缓存渲染。**无 Node、无数据库、无后台**；文章、动态或配置更新后需运行一次缓存构建命令，请求端不再读取和解析全部内容文件。
 
 由原纯静态构建版（`build.vbs` + `themes/` 模板 → `public/` 静态文件）改造而来。当前保留 `public/`（站点根）、`scripts/build-cache.vbs`（本地数据构建）与 `scripts/setup-iis.vbs`（IIS 部署）。

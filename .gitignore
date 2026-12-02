@@ -1,0 +1,11 @@
+# Build artifact — regenerate locally with:
+#   cscript //nologo scripts\build-cache.vbs
+public/inc/site-cache.dat
+
+# Trae IDE local cache
+.trae/
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store
