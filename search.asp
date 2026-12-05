@@ -2,7 +2,7 @@
 <!-- #include file="inc/cards.asp" -->
 <%
 x_kw = qGet("q", "")
-Set x_res = MatchPosts("search", x_kw)
+Set x_pg = FilteredSlice("search", x_kw, qGetInt("page", 1))
 x_pageTitle = uiGet("searchTitle")
 %>
 <!-- #include file="inc/head.asp" -->
@@ -22,10 +22,10 @@ x_pageTitle = uiGet("searchTitle")
                 <br>
                 <% If Len(x_kw) > 0 Then %>
                     <div id="stext">
-                        <p><%= hEsc(uiFmt("searchResult", Array("{kw}", x_kw, "{n}", x_res.Item("n")))) %></p>
+                        <p><%= hEsc(uiFmt("searchResult", Array("{kw}", x_kw, "{n}", x_pg.Item("total")))) %></p>
                     </div>
-                    <% If x_res.Item("n") > 0 Then
-                        Response.Write CardListHtml(x_res.Item("arr"))
+                    <% If x_pg.Item("n") > 0 Then
+                        Response.Write CardListHtml(x_pg.Item("arr"))
                     Else
                         Response.Write "            <div class=" & Chr(34) & "zuiclasss" & Chr(34) & "><p>" & hEsc(uiFmt("searchEmpty", Array("{kw}", x_kw))) & "</p></div>"
                     End If %>
@@ -35,6 +35,7 @@ x_pageTitle = uiGet("searchTitle")
                     </div>
                     <div class="zuiclass"></div>
                 <% End If %>
+                <% If Len(x_kw) > 0 Then Response.Write PaginationHtml(x_pg.Item("total"), g_PerPage, x_pg.Item("page"), searchPageUrl(x_kw), "paginationS") %>
             </div>
         </div>
 <!-- #include file="inc/rightbar.asp" -->

@@ -82,32 +82,38 @@ Function ArchiveItemsHtml(parr)
     ArchiveItemsHtml = s
 End Function
 
-' --- pagination (index pages) ------------------------------------------------
-Function PaginationHtml(total, perPage, page)
-    Dim q, s, totalPages, i
+' --- shared pagination --------------------------------------------------------
+Function PaginationHtml(total, perPage, page, baseUrl, paginationId)
+    Dim q, s, totalPages, i, startPage, endPage
     q = Chr(34)
-    If total < 1 Then PaginationHtml = "" : Exit Function
+    If total < 1 Or perPage < 1 Then PaginationHtml = "" : Exit Function
     totalPages = (total + perPage - 1) \ perPage
     If page < 1 Then page = 1
     If page > totalPages Then page = totalPages
+    startPage = page - 2
+    If startPage < 1 Then startPage = 1
+    endPage = page + 2
+    If endPage > totalPages Then endPage = totalPages
     s = "            <div id=" & q & "fenye" & q & " style=" & q & "text-align: center;" & q & ">" & vbCrLf
     s = s & "                <div class=" & q & "bootstrap-iso" & q & ">" & vbCrLf
-    s = s & "                    <div class=" & q & "pagination" & q & " id=" & q & "pagination1" & q & ">" & vbCrLf
-    s = s & "                        <li class=" & q & "first" & q & "><a href=" & q & hEsc(homeUrl()) & q & ">" & uiGet("pageFirst") & "</a></li>" & vbCrLf
+    s = s & "                    <div class=" & q & "pagination" & q & " id=" & q & hEsc(paginationId) & q & ">" & vbCrLf
+    s = s & "                        <li class=" & q & "first" & q & "><a href=" & q & hEsc(PaginationPageUrl(baseUrl, 1)) & q & ">" & uiGet("pageFirst") & "</a></li>" & vbCrLf
     If page > 1 Then
-        s = s & "                        <li class=" & q & "prev" & q & "><a href=" & q & hEsc(indexUrl(page - 1)) & q & ">" & uiGet("pagePrev") & "</a></li>" & vbCrLf
+        s = s & "                        <li class=" & q & "prev" & q & "><a href=" & q & hEsc(PaginationPageUrl(baseUrl, page - 1)) & q & ">" & uiGet("pagePrev") & "</a></li>" & vbCrLf
     End If
-    For i = 1 To totalPages
+    If startPage > 1 Then s = s & "                        <li class=" & q & "page" & q & "><span>...</span></li>" & vbCrLf
+    For i = startPage To endPage
         If i = page Then
-            s = s & "                        <li class=" & q & "page active" & q & "><a href=" & q & hEsc(indexUrl(i)) & q & ">" & i & "</a></li>" & vbCrLf
+            s = s & "                        <li class=" & q & "page active" & q & "><a href=" & q & hEsc(PaginationPageUrl(baseUrl, i)) & q & ">" & i & "</a></li>" & vbCrLf
         Else
-            s = s & "                        <li class=" & q & "page" & q & "><a href=" & q & hEsc(indexUrl(i)) & q & ">" & i & "</a></li>" & vbCrLf
+            s = s & "                        <li class=" & q & "page" & q & "><a href=" & q & hEsc(PaginationPageUrl(baseUrl, i)) & q & ">" & i & "</a></li>" & vbCrLf
         End If
     Next
+    If endPage < totalPages Then s = s & "                        <li class=" & q & "page" & q & "><span>...</span></li>" & vbCrLf
     If page < totalPages Then
-        s = s & "                        <li class=" & q & "next" & q & "><a href=" & q & hEsc(indexUrl(page + 1)) & q & ">" & uiGet("pageNext") & "</a></li>" & vbCrLf
+        s = s & "                        <li class=" & q & "next" & q & "><a href=" & q & hEsc(PaginationPageUrl(baseUrl, page + 1)) & q & ">" & uiGet("pageNext") & "</a></li>" & vbCrLf
     End If
-    s = s & "                        <li class=" & q & "last" & q & "><a href=" & q & hEsc(indexUrl(totalPages)) & q & ">" & uiGet("pageLast") & "</a></li>" & vbCrLf
+    s = s & "                        <li class=" & q & "last" & q & "><a href=" & q & hEsc(PaginationPageUrl(baseUrl, totalPages)) & q & ">" & uiGet("pageLast") & "</a></li>" & vbCrLf
     s = s & "                    </div>" & vbCrLf
     s = s & "                </div>" & vbCrLf
     s = s & "            </div>"
@@ -551,38 +557,6 @@ Function MomentsSlice(page)
     Set MomentsSlice = d
 End Function
 
-' --- moments pagination (moments.asp?page=N) ---------------------------------
-Function MomentsPaginationHtml(total, perPage, page)
-    Dim q, s, totalPages, i
-    q = Chr(34)
-    If total < 1 Then MomentsPaginationHtml = "" : Exit Function
-    totalPages = (total + perPage - 1) \ perPage
-    If page < 1 Then page = 1
-    If page > totalPages Then page = totalPages
-    s = "            <div id=" & q & "fenye" & q & " style=" & q & "text-align: center;" & q & ">" & vbCrLf
-    s = s & "                <div class=" & q & "bootstrap-iso" & q & ">" & vbCrLf
-    s = s & "                    <div class=" & q & "pagination" & q & " id=" & q & "paginationM" & q & ">" & vbCrLf
-    s = s & "                        <li class=" & q & "first" & q & "><a href=" & q & hEsc(momentsPageUrl(1)) & q & ">" & uiGet("pageFirst") & "</a></li>" & vbCrLf
-    If page > 1 Then
-        s = s & "                        <li class=" & q & "prev" & q & "><a href=" & q & hEsc(momentsPageUrl(page - 1)) & q & ">" & uiGet("pagePrev") & "</a></li>" & vbCrLf
-    End If
-    For i = 1 To totalPages
-        If i = page Then
-            s = s & "                        <li class=" & q & "page active" & q & "><a href=" & q & hEsc(momentsPageUrl(i)) & q & ">" & i & "</a></li>" & vbCrLf
-        Else
-            s = s & "                        <li class=" & q & "page" & q & "><a href=" & q & hEsc(momentsPageUrl(i)) & q & ">" & i & "</a></li>" & vbCrLf
-        End If
-    Next
-    If page < totalPages Then
-        s = s & "                        <li class=" & q & "next" & q & "><a href=" & q & hEsc(momentsPageUrl(page + 1)) & q & ">" & uiGet("pageNext") & "</a></li>" & vbCrLf
-    End If
-    s = s & "                        <li class=" & q & "last" & q & "><a href=" & q & hEsc(momentsPageUrl(totalPages)) & q & ">" & uiGet("pageLast") & "</a></li>" & vbCrLf
-    s = s & "                    </div>" & vbCrLf
-    s = s & "                </div>" & vbCrLf
-    s = s & "            </div>"
-    MomentsPaginationHtml = s
-End Function
-
 ' --- list / search / page filtering -----------------------------------------
 Function PostMatch(p, kind, val)
     Dim tags, j, s
@@ -627,6 +601,43 @@ Function MatchPosts(kind, val)
     d.Add "n", n
     If n > 0 Then d.Add "arr", arr
     Set MatchPosts = d
+End Function
+
+' Returns a paged slice of matched post results.
+Function FilteredSlice(kind, val, page)
+    Dim d, res, perPage, total, totalPages, start, cnt, i, arr, parr
+    Set d = D_NewDict
+    Set res = MatchPosts(kind, val)
+    perPage = g_PerPage
+    If perPage < 1 Then perPage = 6
+    total = res.Item("n")
+    totalPages = (total + perPage - 1) \ perPage
+    If page < 1 Then page = 1
+    If totalPages > 0 And page > totalPages Then page = totalPages
+    If total < 1 Then
+        d.Add "n", 0
+        d.Add "total", 0
+        d.Add "totalPages", 0
+        d.Add "page", page
+        Set FilteredSlice = d
+        Exit Function
+    End If
+    start = (page - 1) * perPage
+    cnt = 0
+    parr = res.Item("arr")
+    ReDim arr(perPage - 1)
+    For i = start To (start + perPage - 1)
+        If i > total - 1 Then Exit For
+        Set arr(cnt) = parr(i)
+        cnt = cnt + 1
+    Next
+    If cnt > 0 Then ReDim Preserve arr(cnt - 1)
+    d.Add "n", cnt
+    If cnt > 0 Then d.Add "arr", arr
+    d.Add "total", total
+    d.Add "totalPages", totalPages
+    d.Add "page", page
+    Set FilteredSlice = d
 End Function
 
 ' Returns dict {n, arr, total, totalPages, page} for index page `page`.

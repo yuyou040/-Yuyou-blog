@@ -9,7 +9,7 @@ Set x_pg = IndexSlice(qGetInt("page", 1))
 <!-- #include file="inc/leftbar.asp" -->
         <div id="center_bar">
             <% If x_pg.Item("n") > 0 Then Response.Write CardListHtml(x_pg.Item("arr")) %>
-            <% Response.Write PaginationHtml(x_pg.Item("total"), g_PerPage, x_pg.Item("page")) %>
+            <% Response.Write PaginationHtml(x_pg.Item("total"), g_PerPage, x_pg.Item("page"), homeUrl(), "pagination1") %>
         </div>
 <!-- #include file="inc/rightbar.asp" -->
 <!-- #include file="inc/footer.asp" -->

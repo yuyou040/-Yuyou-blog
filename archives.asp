@@ -3,10 +3,10 @@
 <%
 x_year = qGet("year", "")
 If Len(x_year) > 0 Then
-    Set x_res = MatchPosts("year", x_year)
+    Set x_pg = FilteredSlice("year", x_year, qGetInt("page", 1))
     x_title = x_year & " " & uiGet("archiveYearSuffix")
 Else
-    Set x_res = MatchPosts("none", "")
+    Set x_pg = FilteredSlice("none", "", qGetInt("page", 1))
     x_title = uiGet("archiveTitle")
 End If
 x_pageTitle = uiGet("archiveTitle")
@@ -18,9 +18,10 @@ x_pageTitle = uiGet("archiveTitle")
             <div class="guidangbox">
                 <h2><%= hEsc(x_title) %></h2>
                 <div id="guidangboxlist">
-                    <% If x_res.Item("n") > 0 Then Response.Write ArchiveItemsHtml(x_res.Item("arr")) %>
+                    <% If x_pg.Item("n") > 0 Then Response.Write ArchiveItemsHtml(x_pg.Item("arr")) %>
                 </div>
             </div>
+            <% Response.Write PaginationHtml(x_pg.Item("total"), g_PerPage, x_pg.Item("page"), archivePageUrl(x_year, 1), "paginationA") %>
         </div>
 <!-- #include file="inc/rightbar.asp" -->
 <!-- #include file="inc/footer.asp" -->

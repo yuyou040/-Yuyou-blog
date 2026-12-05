@@ -70,11 +70,11 @@
                 });
             }
 
-            // Back to top: show after 500px, scroll smoothly when supported
+            // Back to top: show after scrolling 500px
             var backtop = document.querySelector('.backtop');
             if (backtop) {
                 function toggleBacktop() {
-                    backtop.style.display = window.pageYOffset >= 500 ? '' : 'none';
+                    backtop.style.display = window.pageYOffset >= 500 ? 'block' : 'none';
                 }
                 toggleBacktop();
                 window.addEventListener('scroll', toggleBacktop);

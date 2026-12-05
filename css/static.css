@@ -45,6 +45,25 @@
     text-decoration: underline;
     color: var(--primary);
 }
+.center h4,
+.gdtitle,
+.guidangbox h1,
+.neirong h1,
+.neirong h2,
+.neirong h3,
+.neirong h4,
+.dongtai_name,
+#search h2 {
+    color: var(--heading);
+}
+.center p,
+.guidangboxlist p,
+.gdtime,
+.neirong,
+.dongtai_text,
+.dongtai_tip {
+    color: var(--text);
+}
 .cardtag:hover {
     text-decoration: underline;
     color: var(--primary);
@@ -162,12 +181,33 @@
 
 /* 黑夜模式：文章正文是 UEditor 导出的内联浅色主题样式
    （color: rgb(52,67,86) / background-color: rgb(255,255,255) 等硬编码），
-   不跟随主题变量。用 !important 压过内联样式强制可读：
-   文字统一为浅色，白色底斑块透明化，pre/表格单独给深色底 */
+   不跟随主题变量。用 !important 压过内联样式：
+   标题、正文分别使用深浅主题色，白色底斑块透明化，pre/表格单独给深色底 */
 html[color-mode='dark'] .neirong,
 html[color-mode='dark'] .neirong * {
-    color: var(--element1) !important;
     background-color: transparent !important;
+}
+html[color-mode='light'] .neirong h1,
+html[color-mode='light'] .neirong h2,
+html[color-mode='light'] .neirong h3,
+html[color-mode='light'] .neirong h4,
+html[color-mode='dark'] .neirong h1,
+html[color-mode='dark'] .neirong h2,
+html[color-mode='dark'] .neirong h3,
+html[color-mode='dark'] .neirong h4 {
+    color: var(--heading) !important;
+}
+html[color-mode='light'] .neirong p,
+html[color-mode='light'] .neirong li,
+html[color-mode='light'] .neirong td,
+html[color-mode='light'] .neirong th,
+html[color-mode='light'] .neirong span,
+html[color-mode='dark'] .neirong p,
+html[color-mode='dark'] .neirong li,
+html[color-mode='dark'] .neirong td,
+html[color-mode='dark'] .neirong th,
+html[color-mode='dark'] .neirong span {
+    color: var(--text) !important;
 }
 html[color-mode='dark'] .neirong pre {
     background-color: #2b3440 !important;

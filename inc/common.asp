@@ -276,6 +276,24 @@ Function archivesUrl()
     archivesUrl = g_Base & "archives.asp"
 End Function
 
+Function archivePageUrl(year, page)
+    Dim u
+    u = g_Base & "archives.asp"
+    If Len(D_Str(year)) > 0 Then u = u & "?year=" & Utf8UrlEncode(D_Str(year))
+    If page > 1 Then
+        If Len(D_Str(year)) > 0 Then u = u & "&page=" & D_Str(page) Else u = u & "?page=" & D_Str(page)
+    End If
+    archivePageUrl = u
+End Function
+
+Function PaginationPageUrl(baseUrl, page)
+    Dim u
+    u = D_Str(baseUrl)
+    If page <= 1 Then PaginationPageUrl = u : Exit Function
+    If InStr(u, "?") > 0 Then u = u & "&page=" & D_Str(page) Else u = u & "?page=" & D_Str(page)
+    PaginationPageUrl = u
+End Function
+
 Function indexUrl(page)
     If page <= 1 Then indexUrl = g_Base & "index.asp" Else indexUrl = g_Base & "index.asp?page=" & D_Str(page)
 End Function
@@ -288,8 +306,16 @@ Function catUrl(name)
     catUrl = g_Base & "category.asp?name=" & Utf8UrlEncode(D_Str(name))
 End Function
 
+Function categoryPageUrl(name)
+    categoryPageUrl = g_Base & "category.asp?name=" & Utf8UrlEncode(D_Str(name))
+End Function
+
 Function tagUrl(name)
     tagUrl = g_Base & "tag.asp?name=" & Utf8UrlEncode(D_Str(name))
+End Function
+
+Function tagPageUrl(name)
+    tagPageUrl = g_Base & "tag.asp?name=" & Utf8UrlEncode(D_Str(name))
 End Function
 
 Function archiveUrl(year)
@@ -298,6 +324,10 @@ End Function
 
 Function searchUrl(q)
     searchUrl = g_Base & "search.asp?q=" & Utf8UrlEncode(D_Str(q))
+End Function
+
+Function searchPageUrl(q)
+    searchPageUrl = g_Base & "search.asp?q=" & Utf8UrlEncode(D_Str(q))
 End Function
 
 ' asset / body helpers (base = site base path)
