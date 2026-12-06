@@ -649,7 +649,8 @@ html[color-mode='dark'] .neirong span {
 }
 .neirong h2{
 	margin-top: 20px;
-	text-align: center;
+	text-align: left;
+    font-size: 18px;
 }
 .spanneirong{
 display: block;
