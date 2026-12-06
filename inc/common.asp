@@ -24,7 +24,7 @@
 ' x_pageTitle / x_extraTail are per-request globals (declared here, at the very
 ' top of the spliced script unit, so they are available to every include and
 ' page that is spliced after this block).
-Dim x_fso, x_sn, x_si, x_catOrderArr, x_pageTitle, x_extraTail, x_stamp, x_payload, x_ds, x_needLoad
+Dim x_fso, x_sn, x_si, x_catOrderArr, x_pageTitle, x_extraTail, x_stamp, x_payload, x_ds, x_needLoad, x_tocHtml
 ' NOTE: Request.CodePage is NOT settable in this ASP build (get and set both
 ' raise 800a01b6), so input query params are UTF-8-decoded manually in qGet
 ' below (which reads the raw query string from ServerVariables("QUERY_STRING")).

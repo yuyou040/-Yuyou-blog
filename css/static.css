@@ -14,6 +14,58 @@
     margin-top: 22.5px;
 }
 
+#post-toc-slot {
+    margin-top: 22.5px;
+}
+#post-toc-slot .post-toc {
+    margin-top: 0;
+}
+
+/* Article heading index */
+.right_bar_h.post-toc {
+    z-index: 2;
+}
+.right_bar_h.post-toc.is-fixed {
+    position: fixed;
+    margin-top: 0;
+    z-index: 2;
+    transition: background-color 0.4s, color 0.4s, box-shadow 0.4s;
+}
+.post-toc-list {
+    padding: 10px 0;
+    max-height: calc(100vh - 130px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(91, 112, 134, 0.55) transparent;
+}
+.post-toc-list::-webkit-scrollbar {
+    width: 6px;
+}
+.post-toc-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+.post-toc-list::-webkit-scrollbar-thumb {
+    border-radius: 6px;
+    background: rgba(91, 112, 134, 0.45);
+}
+.post-toc-list::-webkit-scrollbar-thumb:hover {
+    background: var(--primary);
+}
+.post-toc-item:hover p a {
+    color: var(--primary);
+    text-decoration: underline;
+}
+.post-toc-item.is-active {
+    padding-left: 8px;
+    border-left: 3px solid var(--primary);
+    border-radius: 3px;
+    background: rgba(91, 112, 134, 0.1);
+}
+.post-toc-item.is-active p a {
+    color: var(--primary);
+    font-weight: 700;
+}
+
 /* 导航 */
 .daohang_a ul li a {
     color: inherit;
