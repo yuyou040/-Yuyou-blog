@@ -1,0 +1,130 @@
+---
+id: 86
+title: "Open WebUI 回复要刷新才显示：一次 IIS + WebSocket 排查记录"
+date: 2026-12-03
+category: 笔记本
+tags: Open WebUI, IIS, WebSocket, Ollama, WSL
+brief: "从局域网连不上 Ollama，到首 token 延迟，再到 IIS 反向代理下 WebSocket 握手失败，完整记录一次 Open WebUI 排查"
+cover: img/open-webui-iis-websocket.jpg
+slug: open-webui-iis-websocket-refresh
+---
+<p>最近把 Open WebUI 和 Ollama 拆到了两台机器：Open WebUI 跑在本机 IIS 的 8081 端口，模型跑在另一台电脑（192.168.0.101）的 WSL 里。本以为配好 API 地址就结束了，结果连续踩了三个坑：局域网连不上 Ollama、首次对话特别慢、以及最折磨人的<strong>回复必须刷新页面才显示</strong>。这篇把排查过程完整记下来，方便以后复现和避坑。</p>
+
+<h3>环境</h3>
+<ul>
+    <li>客户端 / 界面：Windows + IIS，Open WebUI 0.13.5，<code>http://192.168.0.100:8081</code></li>
+    <li>模型端：Windows 上的 WSL2，Ollama 0.40.19，模型 <code>qwen3:8b</code>（Q4_K_M，约 5.2GB），IP 192.168.0.101</li>
+    <li>IIS 站点使用 HttpPlatformHandler 托管 Open WebUI 的 Python 进程</li>
+</ul>
+
+<h3>坑一：局域网访问不到 11434</h3>
+<p>从本机访问 <code>http://192.168.0.101:11434</code> 一直超时。先用 ping 和端口探测确认：</p>
+<pre><code>ping 192.168.0.101          # 通，TTL 128，4ms
+Test-NetConnection 192.168.0.101 -Port 11434
+# TcpTestSucceeded : False</code></pre>
+<p>主机在线但端口不通，说明不是网络断，而是 Ollama 没有对局域网开放。这里连续踩了两层：</p>
+<ol>
+    <li><strong>WSL2 默认是 NAT 网络</strong>，Ollama 只监听 <code>127.0.0.1:11434</code> 时，只有那台 Windows 主机能通过 localhost 转发访问，局域网其他机器进不来。</li>
+    <li>即使监听了 <code>0.0.0.0</code>，Windows 防火墙默认也会拦入站 11434。</li>
+</ol>
+<p>处理方式二选一：新版 WSL 用镜像网络，老版本做端口转发。核心都是让 Ollama 监听所有地址：</p>
+<pre><code># WSL 内：让 Ollama 监听 0.0.0.0
+sudo systemctl edit ollama.service
+# [Service]
+# Environment="OLLAMA_HOST=0.0.0.0:11434"
+sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart ollama
+
+# 检查监听地址，必须是 0.0.0.0:11434
+grep -i 2CAA /proc/net/tcp
+
+# Windows：放行防火墙
+New-NetFirewallRule -DisplayName "Ollama 11434" -Direction Inbound `
+  -Protocol TCP -LocalPort 11434 -Action Allow -Profile Private,Domain</code></pre>
+<p>如果 WSL 是 NAT 模式，还需要在 Windows 主机上转发到 WSL 的实际 IP：</p>
+<pre><code>wsl hostname -I
+netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=11434 `
+  connectaddress=&lt;WSL_IP&gt; connectport=11434</code></pre>
+<p>这里有个很迷惑的中间状态：端口探测已经变成 <code>True</code>，但 HTTP 请求一直 0 字节响应。原因是 WSL 重启后 IP 变了，<strong>portproxy 还在往旧 IP 转发</strong>——它负责接受连接，所以 TCP 看起来是通的，但后端永远不回包。重新获取 WSL IP 并更新转发规则后，<code>/api/tags</code> 立刻返回了模型列表。</p>
+
+<h3>坑二：首次对话特别慢</h3>
+<p>局域网通了之后，第一次发消息要等十几秒。为了区分是“加载慢”还是“推理慢”，直接绕过界面，用 Ollama 的接口测了冷、热两种状态：</p>
+<table>
+    <thead>
+        <tr><th>场景</th><th>首字节 TTFB</th><th>总耗时</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>冷启动（模型已卸载）</td><td>13.17s</td><td>13.42s</td></tr>
+        <tr><td>紧接着的热请求</td><td>0.043s</td><td>0.174s</td></tr>
+    </tbody>
+</table>
+<p>再看 Ollama 返回的内部耗时指标：</p>
+<pre><code>{"load_duration":918683,"prompt_eval_count":16,"prompt_eval_duration":15476000,
+ "eval_count":32,"eval_duration":414939000}</code></pre>
+<p>热状态下生成 32 个 token 只用了 0.415 秒，约 <strong>77 tok/s</strong>，GPU 完全正常（<code>/api/ps</code> 显示 <code>size_vram</code> 等于模型大小，全部在显存里）。慢的 13 秒就是模型从磁盘加载进显存的冷启动。Ollama 默认 <code>keep_alive=5m</code>，空闲超过 5 分钟就会卸载，下一条消息重新加载。</p>
+<p>让模型常驻即可：</p>
+<pre><code>[Service]
+Environment="OLLAMA_KEEP_ALIVE=24h"</code></pre>
+<p>实测热态下首 token 只要几十毫秒，代价是模型一直占用约 5.6GB 显存。</p>
+
+<h3>坑三：回复要刷新才显示</h3>
+<p>这是最像“玄学”的一个问题：消息能生成、刷新后也能看到完整回复，但界面上就是不实时更新。所以问题一定出在浏览器和 Open WebUI 之间的实时通道，而不是模型。</p>
+<p>Open WebUI 使用 socket.io，真正的后端 uvicorn 监听在一个动态端口上（当时是 19172），IIS 的 8081 通过 HttpPlatformHandler 反向代理过去。分别对两个入口做 WebSocket 握手：</p>
+<pre><code># 直接访问后端：正常
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: HSmrc0sMlYUkAGmm5OPpG2HaGWk=
+0{"sid":"...","pingInterval":25000,...}
+
+# 经过 IIS 8081：只有 101，缺少 Sec-WebSocket-Accept，连接立刻断开
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Transfer-Encoding: chunked</code></pre>
+<p>第一反应是 IIS 没装 WebSocket 协议。安装后检查：</p>
+<pre><code>Enable-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets -All
+Get-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets | Select FeatureName,State
+# State: Enabled
+iisreset</code></pre>
+<blockquote>
+    <p>小提醒：IIS WebSocket 的模块文件是 <code>%windir%\System32\inetsrv\iiswsock.dll</code>，不是 <code>websocket.dll</code>。用后者判断会误以为功能没装上。</p>
+</blockquote>
+<p>但装好后浏览器依旧不实时，IIS 日志里开始出现 <code>502 3</code>（win32 状态 12152）。继续做对照实验，用 curl 模拟不同请求头：</p>
+<pre><code># 不带压缩扩展：握手正常
+Sec-WebSocket-Extensions: （无）
+-&gt; 101 + Sec-WebSocket-Accept + socket.io 握手数据
+
+# 带浏览器的压缩扩展：服务器空响应
+Sec-WebSocket-Extensions: permessage-deflate; client_max_window_bits
+-&gt; Empty reply from server</code></pre>
+<p>原因终于清楚了：<strong>浏览器发起 WebSocket 时必然会带上 <code>permessage-deflate</code> 压缩协商，而旧版 HttpPlatformHandler（本机是 2015 年的 7.1.1959.0）处理不了这个扩展，握手在代理层就坏了</strong>。之前的 curl 测试没带这个头，所以看起来“服务端是好的”，实际浏览器一次都没连上，自然只能刷新后从历史记录里看到回复。</p>
+
+<h3>修复：关闭 WebSocket 消息压缩</h3>
+<p>Open WebUI 的 <code>serve</code> 命令支持通过环境变量控制 uvicorn 的 WebSocket 压缩，直接关掉即可绕开这个兼容性问题：</p>
+<pre><code>[Environment]::SetEnvironmentVariable('UVICORN_WS_PER_MESSAGE_DEFLATE','false','Machine')
+[Environment]::GetEnvironmentVariable('UVICORN_WS_PER_MESSAGE_DEFLATE','Machine')  # 应输出 false
+iisreset</code></pre>
+<p>两个细节：</p>
+<ul>
+    <li>环境变量写在机器级后，必须 <code>iisreset</code> 让 IIS 重新拉起 Python 进程；只设置变量不重启是不生效的。</li>
+    <li>别写成 <code>set</code> 或普通 <code>setx</code>，前者只对当前窗口生效，后者默认写用户级，IIS 的工作进程读不到。</li>
+</ul>
+
+<h3>验证</h3>
+<p>修复后，用和浏览器一致的请求头复测 8081：</p>
+<pre><code>HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: HSmrc0sMlYUkAGmm5OPpG2HaGWk=
+0{"sid":"GfGmZMIiqChSApp5AAAC","pingTimeout":20000,...}</code></pre>
+<p>握手完整，socket.io 连接建立，IIS 日志里也不再出现 502。浏览器按 <code>Ctrl + F5</code> 强刷后，回复开始逐字实时输出。</p>
+
+<h3>踩坑备忘</h3>
+<ol>
+    <li><strong>TCP 通 ≠ 服务正常。</strong> portproxy 会先接受连接再转发，后端不可达时就表现为“连上了但一直没响应”。</li>
+    <li><strong>WSL2 的 IP 会变。</strong> 用 portproxy 的话，每次重启都要更新目标地址；能升级就用镜像网络。</li>
+    <li><strong>测 WebSocket 要带浏览器的请求头。</strong> 不带 <code>Sec-WebSocket-Extensions</code> 的 curl 测试会掩盖代理层的兼容性问题。</li>
+    <li><strong>IIS 的 WebSocket 模块是 <code>iiswsock.dll</code></strong>，功能状态以 <code>Get-WindowsOptionalFeature</code> 为准。</li>
+    <li><strong>HttpPlatformHandler 的动态端口不要硬编码。</strong> 后端进程重启后端口会变，代理配置交给它自己管理。</li>
+    <li><strong>环境变量改完必须重启 IIS。</strong> 旧进程不会重新读取机器级环境变量。</li>
+</ol>
+<p>另外，排查时浏览器控制台里的 <code>Permissions policy violation: unload</code> 和 <code>Manifest: Syntax error</code> 都是无关警告，不要被它们带偏。</p>

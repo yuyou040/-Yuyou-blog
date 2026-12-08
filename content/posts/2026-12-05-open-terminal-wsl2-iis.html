@@ -1,0 +1,113 @@
+---
+id: 87
+title: "让 IIS 上的 Open WebUI 用上 Open Terminal：一次 WSL2 + CentOS 7 的折腾记录"
+date: 2026-12-05
+category: 笔记本
+tags: Open Terminal, Open WebUI, WSL, CentOS 7, Python, IIS
+brief: "从 Machines 页面一片空白，到终端真正跑通：编译 Python 3.11、让 WSL 里的服务活下来、以及 127.0.0.1 到底该不该改"
+cover: img/open-terminal-wsl2.jpg
+slug: open-terminal-wsl2-iis
+---
+<p>Open WebUI 的设置页里一直挂着一栏「Machines 机器 / Open Terminal 开放终端」，点进去永远是 <code>No machines configured</code>。这次花了一晚上把它填上，过程比预想的曲折：两套编译器、一个 glibc 版本坑、一个 WSL 生命周期坑，最后还要回答一个看起来很简单的问题——为什么填的地址是 <code>127.0.0.1</code> 而不是局域网 IP。这篇把整条链路记下来。</p>
+
+<h3>先看清楚这个功能的两种接法</h3>
+<p>Open WebUI 这套 Machines 子系统有两类接入方式，性质完全不同，选错了会白折腾很久：</p>
+<ul>
+    <li><strong>SSH 托管</strong>：先调 <code>POST /api/v1/machines/ssh</code> 生成密钥、探测、装公钥，再跑服务端的 <code>bootstrap.sh</code> 把 <code>open-terminal</code> 装到目标机。问题在于这个脚本只支持 <code>Linux x86_64</code>、<code>Linux aarch64</code>、<code>Darwin arm64</code>，Windows 直接返回 <code>Unsupported system</code>；而且它靠 <code>tempfile.mkdtemp(dir='/tmp')</code> 加 sshd 的 streamlocal 转发在本机建 Unix socket，Windows 上没有这条路。</li>
+    <li><strong>HTTP + API Key</strong>：自己把 open-terminal 跑起来，然后把 URL 和 Key 填进 Open WebUI。后台会先探测 <code>GET {url}/api/v1/terminals/templates</code>（编排器），失败再探测 <code>GET {url}/api/config</code>，能通就认定类型是 <code>terminal</code>。</li>
+</ul>
+<p>结论很明确：Windows 上只能走第二条，<strong>而 open-terminal 本身得跑在一个 Linux 环境里</strong>。我选择了已有的 WSL2 + CentOS 7。</p>
+
+<h3>为什么不用系统自带的 Python</h3>
+<p>open-terminal 要求 Python 3.11 以上。CentOS 7 自带的 Python 是 2.7，仓库里能装到 3.6.8，SCL 最高 3.9，都够不上。更麻烦的是 OpenSSL：CentOS 7 是 1.0.2k，而 Python 3.11 起要求 1.1.1 以上，否则 <code>ssl</code> 模块编不过，pip 直接用不了。</p>
+<p>所以得先补一层依赖，再编 Python。先编 OpenSSL：</p>
+<pre><code>cd /opt/src
+curl -sSL -o openssl-1.1.1w.tar.gz https://www.openssl.org/source/openssl-1.1.1w.tar.gz
+tar xf openssl-1.1.1w.tar.gz &amp;&amp; cd openssl-1.1.1w
+./config --prefix=/opt/openssl11 --openssldir=/opt/openssl11/ssl shared zlib
+make -j12 &amp;&amp; make install_sw</code></pre>
+<p>再编 Python，关键是 <code>--with-openssl</code> 指向刚编好的目录，并让 rpath 跟着走，免去后面配 <code>LD_LIBRARY_PATH</code>：</p>
+<pre><code>curl -sSL -o Python-3.11.9.tgz https://mirrors.huaweicloud.com/python/3.11.9/Python-3.11.9.tgz
+tar xf Python-3.11.9.tgz &amp;&amp; cd Python-3.11.9
+./configure --prefix=/opt/python3.11 --with-openssl=/opt/openssl11 --with-openssl-rpath=auto
+make -j12 &amp;&amp; make install
+/opt/python3.11/bin/python3.11 -c "import ssl;print(ssl.OPENSSL_VERSION)"
+# OpenSSL 1.1.1w  11 Sep 2023</code></pre>
+<blockquote>
+    <p>建议别加 <code>--enable-shared</code>：那样运行时还得额外维护库路径，而这个服务并不需要共享库。</p>
+</blockquote>
+
+<h3>一个很低级的坑：证书目录</h3>
+<p><code>make install_sw</code> 只装软件本体，不会创建 <code>openssldir</code>。表现是 Python 能起来、<code>ssl</code> 也能导入，但所有 HTTPS 请求都报证书校验失败：</p>
+<pre><code>mkdir -p /opt/openssl11/ssl/certs
+ln -sf /etc/pki/tls/certs/ca-bundle.crt /opt/openssl11/ssl/cert.pem
+ln -sf /etc/pki/tls/certs/ca-bundle.crt /opt/openssl11/ssl/certs/ca-certificates.crt</code></pre>
+<p>顺手验证一下再往下走：<code>urllib.request.urlopen('https://pypi.tuna.tsinghua.edu.cn/simple/')</code> 返回 200 就说明坑填好了。</p>
+
+<h3>装 open-terminal 时撞上 pillow</h3>
+<p>创建虚拟环境、走清华源安装，结果卡在 <code>pillow</code> 上：它没有可用轮子，转去源码编译，然后报了一串 <code>'for' loop initial declarations are only allowed in C99 mode</code>。原因是新版 pillow 的轮子只发 <code>manylinux_2_28</code>（要求 glibc 2.28），而 CentOS 7 是 2.17，pip 只能退回源码包，而 gcc 4.8 默认又是 gnu89。</p>
+<p>不用去折腾 <code>-std=c99</code>，直接把 pillow 固定到还提供 <code>manylinux_2_17</code> 轮子的版本即可：</p>
+<pre><code>/opt/ot/bin/pip install --only-binary=:all: "pillow==11.3.0" -i https://pypi.tuna.tsinghua.edu.cn/simple
+/opt/ot/bin/pip install open-terminal -i https://pypi.tuna.tsinghua.edu.cn/simple
+/opt/ot/bin/open-terminal --version
+# open-terminal, version 0.18.9</code></pre>
+
+<h3>让服务在 WSL 里活下来</h3>
+<p>这是整晚最反直觉的一段。第一版用 <code>setsid nohup ... &amp;</code> 起服务，进程确实起来了，日志也打了 banner，但几秒后 <code>curl</code> 就变成连接被拒，再查进程已经没了。</p>
+<p>原因不在 open-terminal，而在 WSL 的生命周期：<strong>当最后一个 <code>wsl.exe</code> 客户端断开后，发行版会被整体终止，里面的后台进程一起被杀</strong>。<code>nohup</code>、<code>setsid</code>、<code>disown</code> 都救不了，因为不是父进程收信的问题，是整台「虚拟机」被关了。</p>
+<p>所以正确做法是让一个 <code>wsl.exe</code> 一直挂着，把服务跑成它的前台子进程。写一个包装脚本：</p>
+<pre><code>#!/bin/bash
+. /etc/open-terminal.env
+if pgrep -f "open-terminal run" &gt; /dev/null; then
+  exec tail -f /dev/null
+fi
+exec /opt/ot/bin/open-terminal run --host 0.0.0.0 --port 8000 \
+  --api-key "$OPEN_TERMINAL_API_KEY" --cwd /root &gt;&gt; /var/log/open-terminal.log 2&gt;&amp;1</code></pre>
+<p>再用一个 VBS 在登录时把它隐藏拉起，避免每次开机弹一个黑窗口：</p>
+<pre><code>Set sh = CreateObject("WScript.Shell")
+sh.Run "powershell.exe -NoProfile -WindowStyle Hidden -Command ""Start-Process " &amp; _
+  "-FilePath 'C:\Windows\System32\wsl.exe' -ArgumentList '-d','CentOS7','-u','root'," &amp; _
+  "'-e','/opt/ot/bin/ot-run.sh' -WindowStyle Hidden""", 0, False</code></pre>
+<p>把这个 <code>.vbs</code> 的快捷方式丢进启动文件夹即可。中途试过 <code>schtasks /create /sc onlogon</code>，直接被 <code>Access is denied</code> 挡回来，启动文件夹反而更省事。</p>
+<p>验证方式是把发行版整个杀掉再拉起：</p>
+<pre><code>wsl --terminate CentOS7                       # 服务立刻 down
+wscript "F:\WSL\open-terminal-start.vbs"      # 触发登录时的动作
+# 20 秒后 200，60 秒后仍然 200</code></pre>
+
+<h3>接到 Open WebUI：写一条连接</h3>
+<p>界面上填当然可以（设置 → 工具 / Machines），但也可以直接写进配置。这套版本的机器连接存在 <code>config</code> 表的 <code>machines.connections</code> 里：</p>
+<pre><code>[{ "id": "wsl-centos7", "name": "CentOS 7 (WSL)", "enabled": true,
+   "url": "http://127.0.0.1:8000", "path": "/openapi.json",
+   "key": "&lt;你的 API Key&gt;", "auth_type": "bearer",
+   "forward_cookies": false, "server_type": "terminal" }]</code></pre>
+<p>改完重启 Open WebUI，日志里出现这一行就说明接上了：</p>
+<pre><code>open_webui.main:prefetch_tool_servers:512 - Initialized 1 terminal server(s)</code></pre>
+<p>一个小细节：也可以走 <code>web.config</code> 的 <code>MACHINE_CONNECTIONS</code> 环境变量，但<strong>数据库里一旦存在同名配置行，环境变量会被覆盖</strong>，那个值是空数组的时候尤其容易让人以为「设置了却不生效」。</p>
+
+<h3>127.0.0.1 不是笔误</h3>
+<p>填完之后最容易被质疑的一点：既然是给局域网用的，为什么地址是 <code>127.0.0.1</code>？</p>
+<p>因为打开这个 URL 的<strong>不是浏览器，而是跑在 Windows 上的 Open WebUI 后端进程</strong>。链路是：浏览器 → IIS → Open WebUI → 后端自己发 HTTP 出站到 <code>127.0.0.1:8000</code>。同事访问你的站点，全程不碰 8000 端口。</p>
+<p>反过来，如果填成局域网 IP，会多出两个问题：WSL2 的虚拟网卡地址每次重启都会变，改一次坏一次；而 <code>0.0.0.0</code> 上的 8000 一旦对局域网开放，等于把一个「能执行 root 命令的 API」连同明文 Key 一起暴露出去。</p>
+
+<h3>默认只有管理员能用</h3>
+<p>连上之后同事故意看不到，不是坏了。判定逻辑在 <code>utils/access_control</code> 里：连接配置的 <code>config.access_grants</code> 为空时视为<strong>私有，仅管理员可见</strong>；要放开得显式写授权，比如全员可读：</p>
+<pre><code>"config": { "access_grants": [
+    { "principal_type": "user", "principal_id": "*", "permission": "read" }] }</code></pre>
+<p>但开放之前要想清楚：被授权的人拿到的是同一个 Linux 环境里的 root shell，能删文件、能看别人的数据，彼此之间没有任何隔离。</p>
+
+<h3>顺带解决了 8081 的局域网问题</h3>
+<p>排查过程中还发现一个更基础的问题：局域网访问不到 <code>http://192.168.0.100:8081</code>。站点本身是好的——用局域网 IP 在<strong>本机</strong>自测返回 200，8081 在 <code>::</code> 上正常监听。真正的原因是 Windows 防火墙里没有 8081 的入站规则，而 80 端口有一条现成的「万维网服务(HTTP 流量入站)」规则，所以博客能进、Open WebUI 进不来：</p>
+<pre><code>New-NetFirewallRule -DisplayName "Open WebUI 8081" -Direction Inbound `
+  -Protocol TCP -LocalPort 8081 -Action Allow -Profile Any</code></pre>
+
+<h3>踩坑备忘</h3>
+<ol>
+    <li><strong>WSL 里没有「后台常驻」这回事。</strong> 最后一个 <code>wsl.exe</code> 断开，整台发行版就关了，必须让客户端挂着。</li>
+    <li><strong>glibc 决定轮子。</strong> CentOS 7 是 2.17，凡是只发 <code>manylinux_2_28</code> 的包都会掉进源码编译，报的却是 C99 之类的无关错误。</li>
+    <li><strong>编译 Python 前先看 OpenSSL。</strong> 1.0.2 编不出可用的 <code>ssl</code>，而 <code>ssl</code> 坏了 pip 什么都干不了。</li>
+    <li><strong><code>make install_sw</code> 不建证书目录。</strong> 缺 <code>cert.pem</code> 时的报错指向 HTTPS，很容易误判成网络问题。</li>
+    <li><strong>数据库配置优先于环境变量。</strong> 同名键存在时，改 <code>web.config</code> 不会有任何效果。</li>
+    <li><strong>127.0.0.1 是后端视角。</strong> 别因为「要给局域网用」就把它改成 IP。</li>
+    <li><strong>端口不通先看防火墙，再看监听。</strong> 用局域网 IP 在本机自测能区分这两层。</li>
+</ol>
+<p>整套东西现在跑得挺安静：WSL 里一个 0.18.9 的服务，占约 200MB 内存，Windows 侧只多了一个隐藏的 <code>wsl.exe</code>。真正的开销在编译那两个包上，往后要重装，把 <code>/opt/python3.11</code> 和 <code>/opt/openssl11</code> 一起备份走就行。</p>
