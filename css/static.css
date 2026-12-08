@@ -20,7 +20,6 @@
 #post-toc-slot .post-toc {
     margin-top: 0;
 }
-
 /* Article heading index */
 .right_bar_h.post-toc {
     z-index: 2;
@@ -53,7 +52,6 @@
 }
 .post-toc-item:hover p a {
     color: var(--primary);
-    text-decoration: underline;
 }
 .post-toc-item.is-active {
     padding-left: 8px;
@@ -72,7 +70,10 @@
     text-decoration: none;
 }
 .daohang_a ul li.active a {
-    color: orange;
+    color: #ffffff;
+    font-weight: 700;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.85);
+    padding-bottom: 2px;
 }
 .daohang_a ul li.brand-active a {
     color: white;
@@ -94,7 +95,6 @@
 .center h4 a:hover,
 .gdtitle a:hover,
 .zuijin p a:hover {
-    text-decoration: underline;
     color: var(--primary);
 }
 .center h4,
@@ -117,16 +117,13 @@
     color: var(--text);
 }
 .cardtag:hover {
-    text-decoration: underline;
     color: var(--primary);
 }
 #qwe li a:hover {
     color: var(--primary);
-    text-decoration: underline;
 }
 #mnb li a:hover {
     color: var(--primary);
-    text-decoration: underline;
 }
 
 /* 文章详情正文排版（UEditor 内联样式之外的兜底）
@@ -136,12 +133,19 @@
     font-size: 14px;
     line-height: 1.8;
 }
+.neirong h2 {
+    font-size: 22px;
+    line-height: 1.4;
+    margin: 22px 0 10px;
+    color: var(--heading);
+    font-weight: inherit;
+}
 .neirong p {
-    margin: 8px 0;
+    margin: 12px 0;
 }
 .neirong h3 {
     font-size: 18px;
-    font-weight: 700;
+    font-weight: inherit;
     line-height: 1.4;
     margin: 22px 0 10px;
     padding-left: 10px;
@@ -149,7 +153,7 @@
 }
 .neirong h4 {
     font-size: 16px;
-    font-weight: 600;
+    font-weight: inherit;
     line-height: 1.4;
     margin: 18px 0 8px;
 }
@@ -161,15 +165,16 @@
     border-radius: 3px;
 }
 .neirong pre {
-    background: #f5f5f5;
-    border: 1px solid #ddd;
+    background: #f6f8fa;
+    border: 1px solid #e1e4e8;
     border-radius: 6px;
-    padding: 12px 14px;
+    padding: 14px 16px;
     overflow-x: auto;
     font-family: Consolas, "Courier New", monospace;
-    font-size: 13px;
-    line-height: 1.6;
-    margin: 12px 0;
+    font-size: 12.5px;
+    line-height: 1.65;
+    margin: 14px 0;
+    tab-size: 2;
 }
 .neirong pre code {
     background: none;
@@ -207,6 +212,32 @@
     line-height: 1.6;
 }
 
+/* 文章标题与元信息（与 index 卡片语言对齐：药丸标签 + 分隔线） */
+.spanneirong {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-size: 12.5px;
+    color: var(--text);
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.18);
+}
+.spanneirong .cardtag {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--text);
+    padding: 1px 8px;
+    margin: 0 3px 3px 0;
+    background: rgba(128, 128, 128, 0.16);
+    border-radius: 10px;
+    transition: 0.3s;
+}
+.spanneirong .cardtag:hover {
+    color: var(--primary);
+    background: rgba(128, 128, 128, 0.26);
+    text-decoration: none;
+}
 /* 分页 */
 .bootstrap-iso .pagination li {
     display: inline-block;
@@ -271,6 +302,9 @@ html[color-mode='dark'] .neirong table th {
 }
 html[color-mode='dark'] .neirong code {
     background-color: rgba(255, 255, 255, 0.12) !important;
+}
+html[color-mode='dark'] .spanneirong .cardtag {
+    background-color: rgba(255, 255, 255, 0.1) !important;
 }
 html[color-mode='dark'] .neirong table th {
     background-color: #3a4657 !important;

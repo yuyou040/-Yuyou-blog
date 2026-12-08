@@ -259,7 +259,7 @@ Function TagsTailHtml()
     s = s & "        #tags .tags10 { color: var(--tag3); font-size: 16px; }" & nl
     s = s & "        #tags .tags11 { color: var(--tag5); font-size: 14px; }" & nl
     s = s & "        #tags .tags12 { color: var(--tag6); font-size: 14px; }" & nl
-    s = s & "        #tags p:hover { color: var(--primary); text-decoration: underline; }" & nl
+    s = s & "        #tags p:hover { color: var(--primary);}" & nl
     s = s & "    </style>" & nl
     s = s & "    <script>" & nl
     s = s & "        (function () {" & nl
