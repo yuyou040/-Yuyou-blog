@@ -10,7 +10,7 @@ Set x_fso = CreateObject("Scripting.FileSystemObject")
 B_Check "create filesystem object"
 x_root = x_fso.GetParentFolderName(WScript.ScriptFullName)
 x_webRoot = x_root
-x_dataPath = x_fso.BuildPath(x_webRoot, "inc\data.asp")
+x_dataPath = x_fso.BuildPath(x_webRoot, "asp\inc\data.asp")
 
 x_source = B_ReadUtf8(x_dataPath)
 B_Check "read data layer"

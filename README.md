@@ -14,30 +14,32 @@ The repository root is also the IIS site root. It contains the application, cont
 .
 ├── build-cache.vbs       # Build the local data cache
 ├── setup-iis.vbs         # One-command IIS deployment (run as administrator)
-├── index.asp             # Home page with server-side pagination (?page=N)
-├── post.asp              # Post detail (?f=<filename>, whitelist validated)
-├── archives.asp          # Archives, optionally filtered by ?year=YYYY
-├── category.asp          # Posts by category (?name=<UTF-8 encoded>)
-├── tag.asp               # Posts by tag (?name=<UTF-8 encoded>)
-├── tags.asp              # Tag cloud
-├── search.asp            # Server-side full-text search (?q=<UTF-8 encoded>)
-├── links.asp             # Friend links from config.ini [links.N]
-├── moments.asp           # Social-style moments feed
-├── notfound.asp          # Informational 404 page
+├── global.asa            # Application start hook (pre-warms the data cache)
+├── asp/                  # Classic ASP pages and their includes
+│   ├── index.asp         # Home page with server-side pagination (?page=N)
+│   ├── post.asp          # Post detail (?f=<filename>, whitelist validated)
+│   ├── archives.asp      # Archives, optionally filtered by ?year=YYYY
+│   ├── category.asp      # Posts by category (?name=<UTF-8 encoded>)
+│   ├── tag.asp           # Posts by tag (?name=<UTF-8 encoded>)
+│   ├── tags.asp          # Tag cloud
+│   ├── search.asp        # Server-side full-text search (?q=<UTF-8 encoded>)
+│   ├── links.asp         # Friend links from config.ini [links.N]
+│   ├── moments.asp       # Social-style moments feed
+│   ├── notfound.asp      # Informational 404 page
+│   └── inc/
+│       ├── common.asp    # Request initialization and shared helpers
+│       ├── data.asp      # VBScript data layer shared by builder and runtime
+│       ├── cards.asp     # Rendering helpers and inline interactive scripts
+│       └── head/header/leftbar/rightbar/footer.asp
 ├── config.ini            # Site configuration (UTF-8 without BOM)
 ├── web.config            # IIS default document and access restrictions
-├── inc/
-│   ├── common.asp        # Request initialization and shared helpers
-│   ├── data.asp          # VBScript data layer shared by builder and runtime
-│   ├── cards.asp         # Rendering helpers and inline interactive scripts
-│   └── head/header/leftbar/rightbar/footer.asp
 ├── content/posts/        # Posts: front matter + HTML body
 ├── content/moments/      # Moments: front matter + plain-text body
 ├── css/ img/             # Static assets
 └── ueditor/              # Images embedded in post bodies
 ```
 
-`inc/site-cache.dat` is a generated build artifact and is intentionally ignored by Git.
+`asp/inc/site-cache.dat` is a generated build artifact and is intentionally ignored by Git.
 
 ## Build the Data Cache
 
@@ -52,8 +54,8 @@ cscript //nologo build-cache.vbs
   ```text
   cscript //nologo "F:\Yuyou-blog-static\public\build-cache.vbs"
   ```
-- **Build process:** Reuses `inc/data.asp` to load content, parse front matter, sort and aggregate data, serialize the cache, and verify it by reading it back.
-- **Output:** `inc/site-cache.dat`.
+- **Build process:** Reuses `asp/inc/data.asp` to load content, parse front matter, sort and aggregate data, serialize the cache, and verify it by reading it back.
+- **Output:** `asp/inc/site-cache.dat`.
 - **Success:** Prints `Cache built: <path>` and `Payload chars: <count>`, then exits with code `0`.
 - **Failure:** Prints `Build failed - ...` and exits nonzero. The previous cache is preserved.
 - **Activation:** Refresh the browser after a successful build; IIS does not need to be restarted. Until then, the site continues serving the previous cache. A missing or invalid cache produces an explicit error rather than a request-time rebuild.
@@ -64,15 +66,15 @@ Rebuild after adding, editing, or deleting files under `content/posts/` or `cont
 
 | Page | URL |
 |---|---|
-| Home | `index.asp` (`?page=N`; page 1 has no parameter) |
-| Post | `post.asp?f=<filename>` |
-| Archives | `archives.asp` (`?year=YYYY`) |
-| Tag cloud | `tags.asp` |
-| Tag list | `tag.asp?name=<UTF-8 encoded>` |
-| Category list | `category.asp?name=<UTF-8 encoded>` |
-| Search | `search.asp?q=<UTF-8 encoded>` |
-| Friend links | `links.asp` |
-| Moments | `moments.asp` (`?page=N`) |
+| Home | `asp/index.asp` (`?page=N`; page 1 has no parameter) |
+| Post | `asp/post.asp?f=<filename>` |
+| Archives | `asp/archives.asp` (`?year=YYYY`) |
+| Tag cloud | `asp/tags.asp` |
+| Tag list | `asp/tag.asp?name=<UTF-8 encoded>` |
+| Category list | `asp/category.asp?name=<UTF-8 encoded>` |
+| Search | `asp/search.asp?q=<UTF-8 encoded>` |
+| Friend links | `asp/links.asp` |
+| Moments | `asp/moments.asp` (`?page=N`) |
 
 ## Deployment (IIS, Single Site)
 
@@ -162,7 +164,7 @@ Edit `config.ini` using **UTF-8 without BOM**, then rebuild the cache.
 
 | File type | Encoding |
 |---|---|
-| `*.asp`, including `inc/` | **ASCII only**; Chinese text comes from `config.ini [ui]` and content files |
+| `*.asp` under `asp/` | **ASCII only**; Chinese text comes from `config.ini [ui]` and content files |
 | `config.ini`, `content/posts/*.html`, `content/moments/*.html` | **UTF-8 without BOM** |
 | HTTP output | **UTF-8** via `Response.CodePage=65001` and `Response.Charset=utf-8` |
 
@@ -171,7 +173,7 @@ Edit `config.ini` using **UTF-8 without BOM**, then rebuild the cache.
 These behaviors were verified on the current IIS 10 installation. Preserve the existing workarounds when modifying the application:
 
 1. **Variable names must not begin with an underscore.** Names such as `Dim _x` cause compilation error `800a0408`; internal variables use the `x_` prefix instead.
-2. **`Request.CodePage` is not readable or writable** (`800a01b6`). Query strings are read from `ServerVariables("QUERY_STRING")` and decoded with the custom `Utf8UrlDecode` implementation in `inc/common.asp`.
+2. **`Request.CodePage` is not readable or writable** (`800a01b6`). Query strings are read from `ServerVariables("QUERY_STRING")` and decoded with the custom `Utf8UrlDecode` implementation in `asp/inc/common.asp`.
 3. **`Server.MapPath("")` fails with `ASP 0171` on paths containing Chinese characters or spaces.** Normal requests use `ServerVariables("APPL_PHYSICAL_PATH")`; `_prewarm.asp` uses `Server.MapPath("/")` because `Request` is unavailable during `Application_OnStart`.
 4. **`<location><handlers><clear/></handlers></location>` causes `500.19`.** Access restrictions therefore use `requestFiltering/hiddenSegments` in `web.config`.
 5. **`httpErrors` with `responseMode="ExecuteURL"` does not activate `notfound.asp`.** Configure the site's 404 error page manually in IIS if a custom error page is required.

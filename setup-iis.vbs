@@ -55,8 +55,8 @@ x_cscript = x_fso.BuildPath(x_wsh.ExpandEnvironmentStrings("%windir%"), "System3
 x_builder = x_fso.BuildPath(x_fso.GetParentFolderName(x_script), "build-cache.vbs")
 
 ' --- pre-flight checks ---
-If Not x_fso.FileExists(x_fso.BuildPath(x_webRoot, "index.asp")) Then
-    WScript.Echo "Dynamic site root missing: " & x_webRoot & "\index.asp not found."
+If Not x_fso.FileExists(x_fso.BuildPath(x_webRoot, "asp\index.asp")) Then
+    WScript.Echo "Dynamic site root missing: " & x_webRoot & "\asp\index.asp not found."
     WScript.Quit 1
 End If
 If Not x_fso.FileExists(x_fso.BuildPath(x_webRoot, "web.config")) Then
@@ -107,15 +107,15 @@ WScript.Echo "  Site " & x_siteName & " -> " & x_webRoot
 WScript.Echo "        http://localhost:" & x_port & "/"
 WScript.Echo ""
 WScript.Echo "  Pages:"
-WScript.Echo "    http://localhost:" & x_port & "/index.asp           (home + pagination ?page=N)"
-WScript.Echo "    http://localhost:" & x_port & "/post.asp?f=<file>  (article)"
-WScript.Echo "    http://localhost:" & x_port & "/archives.asp       (?year=YYYY)"
-WScript.Echo "    http://localhost:" & x_port & "/tags.asp           (tag cloud)"
-WScript.Echo "    http://localhost:" & x_port & "/tag.asp?name=..    (tag list)"
-WScript.Echo "    http://localhost:" & x_port & "/category.asp?name=.. (category list)"
-WScript.Echo "    http://localhost:" & x_port & "/search.asp?q=..    (search)"
-WScript.Echo "    http://localhost:" & x_port & "/links.asp          (friend links)"
-WScript.Echo "    http://localhost:" & x_port & "/moments.asp        (moments feed, ?page=N)"
+WScript.Echo "    http://localhost:" & x_port & "/asp/index.asp       (home + pagination ?page=N)"
+WScript.Echo "    http://localhost:" & x_port & "/asp/post.asp?f=<file> (article)"
+WScript.Echo "    http://localhost:" & x_port & "/asp/archives.asp    (?year=YYYY)"
+WScript.Echo "    http://localhost:" & x_port & "/asp/tags.asp        (tag cloud)"
+WScript.Echo "    http://localhost:" & x_port & "/asp/tag.asp?name=.. (tag list)"
+WScript.Echo "    http://localhost:" & x_port & "/asp/category.asp?name=.. (category list)"
+WScript.Echo "    http://localhost:" & x_port & "/asp/search.asp?q=.. (search)"
+WScript.Echo "    http://localhost:" & x_port & "/asp/links.asp       (friend links)"
+WScript.Echo "    http://localhost:" & x_port & "/asp/moments.asp     (moments feed, ?page=N)"
 
 ' --- helper: wrap a value in double quotes for command lines ---
 Function Q(s)

@@ -24,7 +24,7 @@
 ' x_pageTitle / x_extraTail are per-request globals (declared here, at the very
 ' top of the spliced script unit, so they are available to every include and
 ' page that is spliced after this block).
-Dim x_fso, x_sn, x_si, x_catOrderArr, x_pageTitle, x_extraTail, x_stamp, x_payload, x_ds, x_needLoad, x_tocHtml
+Dim x_fso, x_sn, x_si, x_catOrderArr, x_pageTitle, x_extraTail, x_stamp, x_payload, x_ds, x_needLoad, x_tocHtml, x_md, x_mdPos, x_mdRest
 ' NOTE: Request.CodePage is NOT settable in this ASP build (get and set both
 ' raise 800a01b6), so input query params are UTF-8-decoded manually in qGet
 ' below (which reads the raw query string from ServerVariables("QUERY_STRING")).
@@ -38,6 +38,19 @@ If Right(g_Root, 1) <> "\" Then g_Root = g_Root & "\"
 x_sn = Request.ServerVariables("SCRIPT_NAME")
 x_si = InStrRev(x_sn, "/")
 If x_si <= 1 Then g_Base = "" Else g_Base = Mid(x_sn, 1, x_si)
+' NOTE: pages now live in /asp/, so g_Base resolves to "/asp/" and every
+' xxxUrl() below automatically points at the right folder. Static assets
+' (css/img, cover images, body assets) still sit at the site root, hence g_SiteBase.
+' g_SiteBase is derived from APPL_MD_PATH (/LM/W3SVC/<n>/ROOT[/subdir]) so the
+' site keeps working when it is deployed under a virtual directory.
+x_md = D_Str(Request.ServerVariables("APPL_MD_PATH"))
+x_mdPos = InStr(1, x_md, "/ROOT", vbTextCompare)
+If x_mdPos > 0 Then
+    x_mdRest = Mid(x_md, x_mdPos + 5)
+    If Len(x_mdRest) = 0 Then g_SiteBase = "/" Else g_SiteBase = x_mdRest & "/"
+Else
+    g_SiteBase = "/"
+End If
 ' --- prebuilt data cache ----------------------------------------------------
 ' scripts/build-cache.vbs performs the full content build. Each request checks
 ' only the generated file stamp and loads it when Application is empty/stale.
@@ -341,13 +354,14 @@ Function searchPageUrl(q)
     searchPageUrl = g_Base & "search.asp?q=" & Utf8UrlEncode(D_Str(q))
 End Function
 
-' asset / body helpers (base = site base path)
+' asset / body helpers (base = site base path; assets live at the site root,
+' not under /asp/, so they use g_SiteBase)
 Function coverUrl(cover)
-    coverUrl = D_FixUrl(D_Str(cover), g_Base)
+    coverUrl = D_FixUrl(D_Str(cover), g_SiteBase)
 End Function
 
 Function bodyAssets(body)
-    bodyAssets = D_FixBodyAssets(D_Str(body), g_Base)
+    bodyAssets = D_FixBodyAssets(D_Str(body), g_SiteBase)
 End Function
 
 ' UTF-8 percent-encoding (manual UTF-16->UTF-8; avoids Server.URLEncode's ANSI behavior)

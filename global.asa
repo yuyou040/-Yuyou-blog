@@ -3,6 +3,6 @@
 ' Application_OnStart never fires (silent no-op, no error).
 Sub Application_OnStart()
     On Error Resume Next
-    Server.Execute "/_prewarm.asp"
+    Server.Execute "/asp/_prewarm.asp"
 End Sub
 </script>

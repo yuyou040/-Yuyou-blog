@@ -44,7 +44,7 @@ End If
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><%= hEsc(x_pageTitle) %>&nbsp;|&nbsp;<%= hEsc(D_Str(g_Site.Item("title"))) %></title>
-    <link rel="icon" href="<%= g_Base %>img/favicon.ico">
+    <link rel="icon" href="<%= g_SiteBase %>img/favicon.ico">
     <%
     ' Cache-busting: version = last-modified minute of the newer CSS file,
     ' so any CSS edit forces browsers to fetch fresh styles (no stale layout).
@@ -57,9 +57,9 @@ End If
     If x_cssM3 > x_cssM Then x_cssM = x_cssM3
     x_cssVer = Year(x_cssM) & "-" & Month(x_cssM) & "-" & Day(x_cssM) & "-" & Hour(x_cssM) & "-" & Minute(x_cssM) & "-" & Second(x_cssM)
     %>
-    <link rel="stylesheet" href="<%= g_Base %>css/index.css?v=<%= x_cssVer %>">
-    <link rel="stylesheet" href="<%= g_Base %>css/static.css?v=<%= x_cssVer %>">
-    <link rel="stylesheet" href="<%= g_Base %>css/home.css?v=<%= x_cssVer %>">
+    <link rel="stylesheet" href="<%= g_SiteBase %>css/index.css?v=<%= x_cssVer %>">
+    <link rel="stylesheet" href="<%= g_SiteBase %>css/static.css?v=<%= x_cssVer %>">
+    <link rel="stylesheet" href="<%= g_SiteBase %>css/home.css?v=<%= x_cssVer %>">
     <!-- 站内已无 JS：窄屏自适应改由 css/index.css 末尾的媒体查询重排
          （原先用 fitViewport 把 1200px 设计稿整体 zoom 缩小，已移除） -->
 </head>

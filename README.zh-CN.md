@@ -14,24 +14,26 @@
 .
 ├── build-cache.vbs      # 本地数据缓存构建
 ├── setup-iis.vbs        # IIS 一键部署（管理员运行）
-├── index.asp            # 首页（服务端分页 ?page=N，每页 [site]perPage 篇）
-├── post.asp             # 文章详情（?f=<文件名>，白名单校验，正文图片自动改相对路径）
-├── archives.asp         # 归档（?year=YYYY 分年；缺省全部，按年倒序）
-├── category.asp         # 分类列表（?name=<UTF-8 编码>）
-├── tag.asp              # 标签列表（?name=<UTF-8 编码>）
-├── tags.asp             # 标签云（随机字号/配色）
-├── search.asp           # 服务端全文搜索（?q=<UTF-8 编码>，标题/简介/标签/正文）
-├── links.asp            # 友链（config.ini [links.N]）
-├── moments.asp          # 动态（朋友圈风格短动态流，数据来自 content/moments/）
-├── notfound.asp         # 404 页
+├── global.asa           # 应用启动钩子（预热数据缓存）
+├── asp/                 # 全部 Classic ASP 页面与 include
+│   ├── index.asp        # 首页（服务端分页 ?page=N，每页 [site]perPage 篇）
+│   ├── post.asp         # 文章详情（?f=<文件名>，白名单校验，正文图片自动改相对路径）
+│   ├── archives.asp     # 归档（?year=YYYY 分年；缺省全部，按年倒序）
+│   ├── category.asp     # 分类列表（?name=<UTF-8 编码>）
+│   ├── tag.asp          # 标签列表（?name=<UTF-8 编码>）
+│   ├── tags.asp         # 标签云（随机字号/配色）
+│   ├── search.asp       # 服务端全文搜索（?q=<UTF-8 编码>，标题/简介/标签/正文）
+│   ├── links.asp        # 友链（config.ini [links.N]）
+│   ├── moments.asp      # 动态（朋友圈风格短动态流，数据来自 content/moments/）
+│   ├── notfound.asp     # 404 页
+│   └── inc/
+│       ├── common.asp   # 站点初始化（每请求一次）+ 公共助手（uiGet/URL/编码等）
+│       ├── data.asp     # 纯 VBScript 数据层（构建器与 ASP 运行时共用）
+│       ├── site-cache.dat # 本地构建生成的完整数据缓存（不要手改）
+│       ├── cards.asp    # 渲染函数（卡片/分页/左右栏/标签云…）+ 过滤函数
+│       └── head/header/leftbar/rightbar/footer.asp  # 布局公共块
 ├── config.ini           # 站点配置（UTF-8 无 BOM）
 ├── web.config           # IIS 站点配置（默认文档 / 禁下载 / 禁目录浏览）
-├── inc/
-│   ├── common.asp       # 站点初始化（每请求一次）+ 公共助手（uiGet/URL/编码等）
-│   ├── data.asp         # 纯 VBScript 数据层（构建器与 ASP 运行时共用）
-│   ├── site-cache.dat   # 本地构建生成的完整数据缓存（不要手改）
-│   ├── cards.asp        # 渲染函数（卡片/分页/左右栏/标签云…）+ 过滤函数
-│   └── head/header/leftbar/rightbar/footer.asp   # 布局公共块
 ├── content/posts/       # 文章源文件（front matter + HTML 正文，UTF-8 无 BOM）
 ├── content/moments/     # 动态源文件（front matter + 短文本正文，UTF-8 无 BOM）
 ├── css/ img/            # 静态资源
@@ -51,7 +53,7 @@ cscript //nologo build-cache.vbs
   ```text
   cscript //nologo "F:\Yuyou-blog-static\public\build-cache.vbs"
   ```
-- **构建内容**：复用 `inc/data.asp`，完成内容读取、front matter 解析、排序、统计、序列化及回读校验，生成 `inc/site-cache.dat`。
+- **构建内容**：复用 `asp/inc/data.asp`，完成内容读取、front matter 解析、排序、统计、序列化及回读校验，生成 `asp/inc/site-cache.dat`。
 - **成功输出**：打印 `Cache built: <路径>` 与 `Payload chars: <数量>`，退出码 `0`。
 - **失败处理**：打印 `Build failed - ...` 并返回非零退出码；旧缓存保留，站点不受影响。
 - **生效方式**：构建完成后**刷新浏览器即可看到更新，无需重启 IIS**。ASP 请求只检查并载入缓存文件；**未重新构建前，站点会继续使用旧缓存**；缓存缺失或损坏时页面会明确报错，不会在请求中自动重建。
@@ -61,15 +63,15 @@ cscript //nologo build-cache.vbs
 
 | 页面 | URL |
 |---|---|
-| 首页 | `index.asp`（`?page=N` 翻页，第 1 页无参数） |
-| 文章 | `post.asp?f=<文件名>` |
-| 归档 | `archives.asp`（`?year=YYYY`） |
-| 标签云 | `tags.asp` |
-| 标签列表 | `tag.asp?name=<UTF-8 编码>` |
-| 分类列表 | `category.asp?name=<UTF-8 编码>` |
-| 搜索 | `search.asp?q=<UTF-8 编码>` |
-| 友链 | `links.asp` |
-| 动态 | `moments.asp`（`?page=N` 分页，每页 `[site]momentsPerPage` 条） |
+| 首页 | `asp/index.asp`（`?page=N` 翻页，第 1 页无参数） |
+| 文章 | `asp/post.asp?f=<文件名>` |
+| 归档 | `asp/archives.asp`（`?year=YYYY`） |
+| 标签云 | `asp/tags.asp` |
+| 标签列表 | `asp/tag.asp?name=<UTF-8 编码>` |
+| 分类列表 | `asp/category.asp?name=<UTF-8 编码>` |
+| 搜索 | `asp/search.asp?q=<UTF-8 编码>` |
+| 友链 | `asp/links.asp` |
+| 动态 | `asp/moments.asp`（`?page=N` 分页，每页 `[site]momentsPerPage` 条） |
 
 ## 部署（IIS，单站点）
 
@@ -90,7 +92,7 @@ cscript //nologo build-cache.vbs
 - 站点物理路径指向仓库根目录（本机当前为 `F:\Yuyou-blog-static\public`）。
 - Classic ASP 默认在 IIS 7.5+ 被禁用，需开关 `HKLM\SOFTWARE\Microsoft\InetStp\ASP\EnableASP = 1` 并回收应用池（脚本已处理）。
 - `.asp` 由 IIS **全局** `asp.dll` 处理器执行，`web.config` 无需再注册 handler。
-- `web.config`：默认文档 `index.asp`；禁目录浏览；禁 `config.ini` / `*.html`（文章源）直接下载；用 `requestFiltering/hiddenSegments` 禁 `/inc`、`/content`、`/_prewarm.asp` 直接访问，生成的 `inc/site-cache.dat` 因此也无法通过 URL 下载。
+- `web.config`：默认文档 `asp/index.asp`；禁目录浏览；禁 `config.ini` / `*.html`（文章源）直接下载；用 `requestFiltering/hiddenSegments` 禁 `/asp/inc`、`/content`、`/asp/_prewarm.asp` 直接访问，生成的 `asp/inc/site-cache.dat` 因此也无法通过 URL 下载。
 - ASP 运行时不写盘；只有本地构建器和部署脚本会生成缓存文件。
 
 ## 新增 / 修改文章
@@ -153,7 +155,7 @@ image: img/xxx.jpg
 
 | 文件 | 编码 |
 |---|---|
-| `*.asp`（页面 + `inc/`） | **纯 ASCII**（代码全英文；中文一律来自 `config.ini [ui]` 与 `content/posts`） |
+| `asp/` 下的 `*.asp` | **纯 ASCII**（代码全英文；中文一律来自 `config.ini [ui]` 与 `content/posts`） |
 | `config.ini` / `content/posts/*.html` | **UTF-8 无 BOM** |
 | HTTP 输出 | **UTF-8**（页面内设 `Response.CodePage=65001` + `Response.Charset=utf-8`） |
 
@@ -162,9 +164,9 @@ image: img/xxx.jpg
 以下为本机 IIS 10 实测踩坑，代码已按此规避，改动时请保留：
 
 1. **变量名不能以下划线开头** —— `Dim _x` / `Dim __x` 触发编译错误 `800a0408`（Invalid character）。内部变量统一用 `x_` 前缀（如 `x_fso`），`g_*`（全局）、`D_*`（数据层函数）不受影响。
-2. **`Request.CodePage` 不可读写**（`800a01b6`）—— 查询参数不依赖它，改为从 `ServerVariables("QUERY_STRING")` 取原始串，用 `Utf8UrlDecode`（`inc/common.asp`，纯 VBScript 位运算）手工 UTF-8 解码；`Response.CodePage` 正常可用。
+2. **`Request.CodePage` 不可读写**（`800a01b6`）—— 查询参数不依赖它，改为从 `ServerVariables("QUERY_STRING")` 取原始串，用 `Utf8UrlDecode`（`asp/inc/common.asp`，纯 VBScript 位运算）手工 UTF-8 解码；`Response.CodePage` 正常可用。
 3. **`Server.MapPath("")` 在含中文/空格路径上报 `ASP 0171`** —— 页面内站点根改用 `ServerVariables("APPL_PHYSICAL_PATH")`；`_prewarm.asp` 在 `Application_OnStart` 中无 `Request`，改用 `Server.MapPath("/")`（该写法可用）。
-4. **`<location><handlers><clear/></handlers></location>` 触发 `500.19`** —— 故不使用 location 块；`inc/`、`content/`、`_prewarm.asp` 改由 `web.config` 的 `requestFiltering/hiddenSegments` 拦截（实测返回 404），`*.ini`/`*.html` 另由 MIME 移除拦截。
+4. **`<location><handlers><clear/></handlers></location>` 触发 `500.19`** —— 故不使用 location 块；`asp/inc/`、`content/`、`asp/_prewarm.asp` 改由 `web.config` 的 `requestFiltering/hiddenSegments` 拦截（实测返回 404），`*.ini`/`*.html` 另由 MIME 移除拦截。
 5. **`httpErrors` 的 `responseMode="ExecuteURL"` 未生效** —— 404 现为 IIS 默认页；如需自定义 404，可在 IIS 站点「错误页」手动将 404 指向 `/notfound.asp`。
 
 ## 安全

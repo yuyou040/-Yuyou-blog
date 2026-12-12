@@ -5,7 +5,7 @@
 '   - Every function is parameterized by absolute paths (no hardcoded root),
 '     so it runs identically under IIS and under cscript.
 '   - Full content builds run only in build-cache.vbs; ASP requests load the
-'     generated inc/site-cache.dat payload through D_CacheFilePath().
+'     generated asp/inc/site-cache.dat payload through D_CacheFilePath().
 '   - This file must stay PURE ASCII: all Chinese text is read from
 '     config.ini / content/posts/*.html (UTF-8) at build time, never literal.
 '   - All file IO goes through ADODB.Stream (UTF-8) to bypass the ANSI
@@ -208,7 +208,7 @@ End Function
 Function D_CacheFilePath(rootDir)
     Dim fso
     Set fso = CreateObject("Scripting.FileSystemObject")
-    D_CacheFilePath = fso.BuildPath(rootDir, "inc\site-cache.dat")
+    D_CacheFilePath = fso.BuildPath(rootDir, "asp\inc\site-cache.dat")
     Set fso = Nothing
 End Function
 

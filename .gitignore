@@ -1,6 +1,6 @@
 # Build artifact — regenerate locally with:
 #   cscript //nologo build-cache.vbs
-inc/site-cache.dat
+asp/inc/site-cache.dat
 
 # Trae IDE local cache
 .trae/
