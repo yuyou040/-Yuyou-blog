@@ -246,7 +246,7 @@ Function navActive(navKey)
     active = ""
     If InStr(p, "/archives.asp") > 0 Then
         active = "archives"
-    ElseIf InStr(p, "/tags.asp") > 0 Or InStr(p, "/tag.asp") > 0 Then
+    ElseIf InStr(p, "/tagcloud.asp") > 0 Or InStr(p, "/taglist.asp") > 0 Then
         active = "tags"
     ElseIf InStr(p, "/links.asp") > 0 Then
         active = "links"
@@ -278,7 +278,7 @@ Function homeUrl()
 End Function
 
 Function tagsUrl()
-    tagsUrl = g_Pub & "tags.asp"
+    tagsUrl = g_Pub & "tagcloud.asp"
 End Function
 
 Function linksUrl()
@@ -343,11 +343,11 @@ Function categoryPageUrl(name)
 End Function
 
 Function tagUrl(name)
-    tagUrl = g_Pub & "tag.asp?name=" & Utf8UrlEncode(D_Str(name))
+    tagUrl = g_Pub & "taglist.asp?name=" & Utf8UrlEncode(D_Str(name))
 End Function
 
 Function tagPageUrl(name)
-    tagPageUrl = g_Pub & "tag.asp?name=" & Utf8UrlEncode(D_Str(name))
+    tagPageUrl = g_Pub & "taglist.asp?name=" & Utf8UrlEncode(D_Str(name))
 End Function
 
 Function archiveUrl(year)

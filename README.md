@@ -20,8 +20,8 @@ The repository root is also the IIS site root. It contains the application, cont
 │   ├── post.asp          # Post detail (?f=<filename>, whitelist validated)
 │   ├── archives.asp      # Archives, optionally filtered by ?year=YYYY
 │   ├── category.asp      # Posts by category (?name=<UTF-8 encoded>)
-│   ├── tag.asp           # Posts by tag (?name=<UTF-8 encoded>)
-│   ├── tags.asp          # Tag cloud
+│   ├── taglist.asp       # Posts by tag (?name=<UTF-8 encoded>)
+│   ├── tagcloud.asp      # Tag cloud
 │   ├── search.asp        # Server-side full-text search (?q=<UTF-8 encoded>)
 │   ├── links.asp         # Friend links from config.ini [links.N]
 │   ├── moments.asp       # Social-style moments feed
@@ -69,8 +69,8 @@ Rebuild after adding, editing, or deleting files under `content/posts/` or `cont
 | Home | `/` (`?page=N`; page 1 has no parameter) |
 | Post | `/post.asp?f=<filename>` |
 | Archives | `/archives.asp` (`?year=YYYY`) |
-| Tag cloud | `/tags.asp` |
-| Tag list | `/tag.asp?name=<UTF-8 encoded>` |
+| Tag cloud | `/tagcloud.asp` |
+| Tag list | `/taglist.asp?name=<UTF-8 encoded>` |
 | Category list | `/category.asp?name=<UTF-8 encoded>` |
 | Search | `/search.asp?q=<UTF-8 encoded>` |
 | Friend links | `/links.asp` |

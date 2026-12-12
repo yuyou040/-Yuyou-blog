@@ -20,8 +20,8 @@
 │   ├── post.asp         # 文章详情（?f=<文件名>，白名单校验，正文图片自动改相对路径）
 │   ├── archives.asp     # 归档（?year=YYYY 分年；缺省全部，按年倒序）
 │   ├── category.asp     # 分类列表（?name=<UTF-8 编码>）
-│   ├── tag.asp          # 标签列表（?name=<UTF-8 编码>）
-│   ├── tags.asp         # 标签云（随机字号/配色）
+│   ├── taglist.asp      # 标签列表（?name=<UTF-8 编码>）
+│   ├── tagcloud.asp     # 标签云（随机字号/配色）
 │   ├── search.asp       # 服务端全文搜索（?q=<UTF-8 编码>，标题/简介/标签/正文）
 │   ├── links.asp        # 友链（config.ini [links.N]）
 │   ├── moments.asp      # 动态（朋友圈风格短动态流，数据来自 content/moments/）
@@ -66,8 +66,8 @@ cscript //nologo build-cache.vbs
 | 首页 | `/`（`?page=N` 翻页，第 1 页无参数） |
 | 文章 | `/post.asp?f=<文件名>` |
 | 归档 | `/archives.asp`（`?year=YYYY`） |
-| 标签云 | `/tags.asp` |
-| 标签列表 | `/tag.asp?name=<UTF-8 编码>` |
+| 标签云 | `/tagcloud.asp` |
+| 标签列表 | `/taglist.asp?name=<UTF-8 编码>` |
 | 分类列表 | `/category.asp?name=<UTF-8 编码>` |
 | 搜索 | `/search.asp?q=<UTF-8 编码>` |
 | 友链 | `/links.asp` |

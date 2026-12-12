@@ -9,7 +9,7 @@ x_pageTitle = "404"
 ' /asp/ equivalent, so old bookmarks and inbound links keep working.
 ' _prewarm.asp is excluded on purpose: it is blocked by hiddenSegments, so
 ' redirecting it would loop forever.
-x_legacyList = "|index.asp|post.asp|blog.asp|archives.asp|category.asp|tag.asp|tags.asp|search.asp|links.asp|moments.asp|notfound.asp|"
+x_legacyList = "|index.asp|post.asp|blog.asp|archives.asp|category.asp|taglist.asp|tagcloud.asp|search.asp|links.asp|moments.asp|notfound.asp|"
 x_legacyQ = Request.ServerVariables("QUERY_STRING")
 If Left(x_legacyQ, 4) = "404;" Then
     x_legacyRaw = Mid(x_legacyQ, 5)

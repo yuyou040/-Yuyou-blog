@@ -161,7 +161,7 @@ Function LeftBarHtml()
     s = s & "    <ul>" & vbCrLf
     tags = g_Data.Item("tags")
     ' sidebar tag list: show the top 15 (tags are already sorted count desc);
-    ' the full cloud lives on tags.asp
+    ' the full cloud lives on tagcloud.asp
     maxTags = 15
     shown = UBound(tags) + 1
     If shown > maxTags Then shown = maxTags
