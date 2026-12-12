@@ -32,7 +32,7 @@ The repository root is also the IIS site root. It contains the application, cont
 │       ├── cards.asp     # Rendering helpers and inline interactive scripts
 │       └── head/header/leftbar/rightbar/footer.asp
 ├── config.ini            # Site configuration (UTF-8 without BOM)
-├── web.config            # IIS default document and access restrictions
+├── web.config            # IIS default document, 404 page and access restrictions
 ├── content/posts/        # Posts: front matter + HTML body
 ├── content/moments/      # Moments: front matter + plain-text body
 ├── css/ img/             # Static assets

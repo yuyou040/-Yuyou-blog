@@ -92,7 +92,7 @@ cscript //nologo build-cache.vbs
 - 站点物理路径指向仓库根目录（本机当前为 `F:\Yuyou-blog-static\public`）。
 - Classic ASP 默认在 IIS 7.5+ 被禁用，需开关 `HKLM\SOFTWARE\Microsoft\InetStp\ASP\EnableASP = 1` 并回收应用池（脚本已处理）。
 - `.asp` 由 IIS **全局** `asp.dll` 处理器执行，`web.config` 无需再注册 handler。
-- `web.config`：默认文档 `asp/index.asp`；禁目录浏览；禁 `config.ini` / `*.html`（文章源）直接下载；用 `requestFiltering/hiddenSegments` 禁 `/asp/inc`、`/content`、`/asp/_prewarm.asp` 直接访问，生成的 `asp/inc/site-cache.dat` 因此也无法通过 URL 下载。
+- `web.config`：默认文档 `asp/index.asp`（并把 `index.asp` 也列为默认文档，使 `/asp/` 直接打开首页）；`httpErrors` 把 404 交给 `asp/notfound.asp`，该页会把旧的根路径（`/index.asp`、`/post.asp?f=…` 等）301 到 `/asp/` 下同名页，其余请求仍返回真正的 404 状态；禁目录浏览；禁 `config.ini` / `*.html`（文章源）直接下载；用 `requestFiltering/hiddenSegments` 禁 `/asp/inc`、`/content`、`/asp/_prewarm.asp` 直接访问，生成的 `asp/inc/site-cache.dat` 因此也无法通过 URL 下载。
 - ASP 运行时不写盘；只有本地构建器和部署脚本会生成缓存文件。
 
 ## 新增 / 修改文章
