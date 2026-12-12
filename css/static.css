@@ -55,7 +55,14 @@
 .post-toc-list::-webkit-scrollbar-thumb:hover {
     background: var(--primary);
 }
+.post-toc-item p a {
+    transition: color 0.25s;
+}
 .post-toc-item:hover p a {
+    color: var(--primary);
+}
+/* 当前章节：只改颜色，不加内距/字重，避免切项时目录跳行 */
+.post-toc-item.is-active p a {
     color: var(--primary);
 }
 

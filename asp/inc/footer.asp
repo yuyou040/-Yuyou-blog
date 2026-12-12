@@ -34,5 +34,45 @@
 })();
 </script>
 
+<script>
+/* Article index highlight: the sticky position is pure CSS, this only marks
+   which heading has just scrolled past the 100px line. Passive listener plus
+   requestAnimationFrame, so it costs nothing when the page is idle. */
+(function () {
+    var list = document.querySelector('.post-toc-list');
+    if (!list) return;
+    var items = [];
+    var nodes = list.querySelectorAll('.post-toc-item');
+    for (var i = 0; i < nodes.length; i++) {
+        var a = nodes[i].querySelector('a');
+        var id = a ? (a.getAttribute('href') || '').slice(1) : '';
+        var el = id ? document.getElementById(id) : null;
+        if (el) { items.push({ box: nodes[i], el: el }); }
+    }
+    if (!items.length) return;
+    var current = null;
+    var pending = false;
+    function update() {
+        pending = false;
+        var hit = null;
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].el.getBoundingClientRect().top <= 100) { hit = items[i]; }
+        }
+        if (hit === current) return;
+        if (current) { current.box.classList.remove('is-active'); }
+        current = hit;
+        if (current) { current.box.classList.add('is-active'); }
+    }
+    function schedule() {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(update);
+    }
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    update();
+})();
+</script>
+
 </body>
 </html>
