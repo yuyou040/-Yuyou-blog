@@ -17,6 +17,10 @@ For Each x_k In Request.QueryString
         x_qs = x_qs & Server.URLEncode(x_k) & "=" & Server.URLEncode(Request.QueryString(x_k))
     End If
 Next
+' Home is served from the site root (IIS default document maps "/" to
+' asp/index.asp), so emit "/" instead of "/asp/index.asp" to keep URLs clean.
+x_self = Request.ServerVariables("SCRIPT_NAME")
+If LCase(x_self) = LCase(g_Base & "index.asp") Then x_self = g_SiteBase
 ' NOTE: Request.QueryString("x") is an IStringList OBJECT, so D_Str() would
 ' flatten it to "" -- compare directly, VBScript coerces via the default prop.
 x_reqTheme = LCase(Request.QueryString("theme"))
@@ -25,12 +29,12 @@ If x_reqTheme = "dark" Or x_reqTheme = "light" Then
     Response.Cookies("cmode") = x_reqTheme
     Response.Cookies("cmode").Path = "/"
     Response.Cookies("cmode").Expires = Date + 365
-    x_cleanUrl = Request.ServerVariables("SCRIPT_NAME")
+    x_cleanUrl = x_self
     If Len(x_qs) > 0 Then x_cleanUrl = x_cleanUrl & "?" & x_qs
     Response.Redirect x_cleanUrl
 End If
 ' toggle href used by inc/header.asp: same URL + theme=<opposite>
-x_themeUrl = Request.ServerVariables("SCRIPT_NAME") & "?"
+x_themeUrl = x_self & "?"
 If Len(x_qs) > 0 Then x_themeUrl = x_themeUrl & x_qs & "&"
 If x_colorMode = "dark" Then
     x_themeUrl = x_themeUrl & "theme=light"

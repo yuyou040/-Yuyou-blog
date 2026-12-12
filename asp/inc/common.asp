@@ -268,7 +268,9 @@ Function navClass(extra, navKey)
 End Function
 
 Function homeUrl()
-    homeUrl = g_Base & "index.asp"
+    ' Site root: IIS default document maps "/" to asp/index.asp server-side, so
+    ' the address bar stays clean instead of showing /asp/index.asp.
+    homeUrl = g_SiteBase
 End Function
 
 Function tagsUrl()
@@ -310,7 +312,9 @@ Function PaginationPageUrl(baseUrl, page)
 End Function
 
 Function indexUrl(page)
-    If page <= 1 Then indexUrl = g_Base & "index.asp" Else indexUrl = g_Base & "index.asp?page=" & D_Str(page)
+    ' Page 1 is the bare site root ("/" or "/?page=1" collapses to "/"), page 2+
+    ' uses a query string on the root, both handled by the default document.
+    If page <= 1 Then indexUrl = g_SiteBase Else indexUrl = g_SiteBase & "?page=" & D_Str(page)
 End Function
 
 ' Article list (moved off the new landing page; nav item #2).
