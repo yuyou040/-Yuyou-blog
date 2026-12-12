@@ -14,21 +14,26 @@
     margin-top: 22.5px;
 }
 
+/* 右栏要和正文等高（flex 拉伸），目录才有空间在栏内 sticky；
+   index.css 给 #right_bar 的 height:100% 会阻止拉伸，这里改回 auto */
+#right_bar {
+    height: auto;
+}
+
 #post-toc-slot {
     margin-top: 22.5px;
+    /* 目录吸顶：sticky 要挂在 slot 上，槽位才有滚动空间；
+       76px = 60px 固定导航 + 16px 间隙 */
+    position: sticky;
+    top: 76px;
+    z-index: 2;
 }
 #post-toc-slot .post-toc {
     margin-top: 0;
 }
-/* Article heading index */
+/* Article heading index (sticky behaviour lives on #post-toc-slot above) */
 .right_bar_h.post-toc {
     z-index: 2;
-}
-.right_bar_h.post-toc.is-fixed {
-    position: fixed;
-    margin-top: 0;
-    z-index: 2;
-    transition: background-color 0.4s, color 0.4s, box-shadow 0.4s;
 }
 .post-toc-list {
     padding: 10px 0;
@@ -52,16 +57,6 @@
 }
 .post-toc-item:hover p a {
     color: var(--primary);
-}
-.post-toc-item.is-active {
-    padding-left: 8px;
-    border-left: 3px solid var(--primary);
-    border-radius: 3px;
-    background: rgba(91, 112, 134, 0.1);
-}
-.post-toc-item.is-active p a {
-    color: var(--primary);
-    font-weight: 700;
 }
 
 /* ============================================================================
@@ -268,6 +263,12 @@ html[color-mode='dark'] .daohang_a ul li.active a {
 .neirong {
     font-size: 14px;
     line-height: 1.8;
+}
+/* 正文左右留白：.zuiclass 不能加内距（封面是它的直接子元素、宽度 100%），
+   所以只给正文和评论区加，两者用同一数值保证左右边缘对齐 */
+.zuiclass > .neirong {
+    padding: 0 22px;
+    box-sizing: border-box;
 }
 .neirong h2 {
     font-size: 22px;
@@ -928,7 +929,8 @@ html[color-mode='dark'] body {
 .comments {
     width: 98%;
     margin: 26px auto 0;
-    padding-top: 20px;
+    padding: 20px 22px 0;
+    box-sizing: border-box;
     border-top: 1px solid rgba(0, 0, 0, 0.09);
     font-size: 14px;
     line-height: 1.8;

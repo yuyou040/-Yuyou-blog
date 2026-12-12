@@ -1,9 +1,10 @@
 <%
-' --- theme (pure ASP, no JS): explicit cookie > host-clock default ------------
+' --- theme: explicit cookie > host-clock default ------------------------------
 ' IIS runs on this machine, so Hour(Now) IS the local computer time:
 ' dark 18:00-05:59, light 06:00-17:59. A saved cookie always wins.
 ' ?theme=dark|light on ANY page sets a 1-year cookie, then redirects to the
 ' same URL with the theme param stripped, so links stay clean.
+' This is the no-JS fallback; footer.asp overrides the click to swap instantly.
 x_autoMode = "light"
 If Hour(Now) >= 18 Or Hour(Now) < 6 Then x_autoMode = "dark"
 ' Request.Cookies("x") returns an OBJECT here (D_Str would flatten it to ""),
@@ -70,6 +71,7 @@ End If
     <link rel="stylesheet" href="<%= g_SiteBase %>css/index.css?v=<%= x_cssVer %>">
     <link rel="stylesheet" href="<%= g_SiteBase %>css/static.css?v=<%= x_cssVer %>">
     <link rel="stylesheet" href="<%= g_SiteBase %>css/home.css?v=<%= x_cssVer %>">
-    <!-- 站内已无 JS：窄屏自适应改由 css/index.css 末尾的媒体查询重排
-         （原先用 fitViewport 把 1200px 设计稿整体 zoom 缩小，已移除） -->
+    <!-- 全站没有依赖 JS 的功能：窄屏自适应由 css/index.css 末尾的媒体查询重排
+         （原先用 fitViewport 把 1200px 设计稿整体 zoom 缩小，已移除）；
+         唯一的脚本在 footer.asp，只做主题即时切换的渐进增强，禁用后按钮回落为链接 -->
 </head>
