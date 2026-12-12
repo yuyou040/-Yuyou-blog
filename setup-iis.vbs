@@ -59,6 +59,13 @@ If Not x_fso.FileExists(x_fso.BuildPath(x_webRoot, "asp\index.asp")) Then
     WScript.Echo "Dynamic site root missing: " & x_webRoot & "\asp\index.asp not found."
     WScript.Quit 1
 End If
+' web.config contains a <rewrite> section: without the URL Rewrite module the
+' whole site answers 500.19, so fail loudly here instead of at first request.
+If Not x_fso.FileExists(x_fso.BuildPath(x_wsh.ExpandEnvironmentStrings("%windir%"), "System32\inetsrv\rewrite.dll")) Then
+    WScript.Echo "IIS URL Rewrite module not installed; web.config needs it (<rewrite> block)."
+    WScript.Echo "Install from https://www.iis.net/downloads/microsoft/url-rewrite and re-run."
+    WScript.Quit 1
+End If
 If Not x_fso.FileExists(x_fso.BuildPath(x_webRoot, "web.config")) Then
     WScript.Echo "Site config missing: " & x_webRoot & "\web.config not found."
     WScript.Quit 1
@@ -107,15 +114,15 @@ WScript.Echo "  Site " & x_siteName & " -> " & x_webRoot
 WScript.Echo "        http://localhost:" & x_port & "/"
 WScript.Echo ""
 WScript.Echo "  Pages:"
-WScript.Echo "    http://localhost:" & x_port & "/asp/index.asp       (home + pagination ?page=N)"
-WScript.Echo "    http://localhost:" & x_port & "/asp/post.asp?f=<file> (article)"
-WScript.Echo "    http://localhost:" & x_port & "/asp/archives.asp    (?year=YYYY)"
-WScript.Echo "    http://localhost:" & x_port & "/asp/tags.asp        (tag cloud)"
-WScript.Echo "    http://localhost:" & x_port & "/asp/tag.asp?name=.. (tag list)"
-WScript.Echo "    http://localhost:" & x_port & "/asp/category.asp?name=.. (category list)"
-WScript.Echo "    http://localhost:" & x_port & "/asp/search.asp?q=.. (search)"
-WScript.Echo "    http://localhost:" & x_port & "/asp/links.asp       (friend links)"
-WScript.Echo "    http://localhost:" & x_port & "/asp/moments.asp     (moments feed, ?page=N)"
+WScript.Echo "    http://localhost:" & x_port & "/index.asp       (home + pagination ?page=N; site root is canonical)"
+WScript.Echo "    http://localhost:" & x_port & "/post.asp?f=<file> (article)"
+WScript.Echo "    http://localhost:" & x_port & "/archives.asp    (?year=YYYY)"
+WScript.Echo "    http://localhost:" & x_port & "/tags.asp        (tag cloud)"
+WScript.Echo "    http://localhost:" & x_port & "/tag.asp?name=.. (tag list)"
+WScript.Echo "    http://localhost:" & x_port & "/category.asp?name=.. (category list)"
+WScript.Echo "    http://localhost:" & x_port & "/search.asp?q=.. (search)"
+WScript.Echo "    http://localhost:" & x_port & "/links.asp       (friend links)"
+WScript.Echo "    http://localhost:" & x_port & "/moments.asp     (moments feed, ?page=N)"
 
 ' --- helper: wrap a value in double quotes for command lines ---
 Function Q(s)

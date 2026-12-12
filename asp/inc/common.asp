@@ -24,7 +24,7 @@
 ' x_pageTitle / x_extraTail are per-request globals (declared here, at the very
 ' top of the spliced script unit, so they are available to every include and
 ' page that is spliced after this block).
-Dim x_fso, x_sn, x_si, x_catOrderArr, x_pageTitle, x_extraTail, x_stamp, x_payload, x_ds, x_needLoad, x_tocHtml, x_md, x_mdPos, x_mdRest
+Dim x_fso, x_sn, x_si, x_catOrderArr, x_pageTitle, x_extraTail, x_stamp, x_payload, x_ds, x_needLoad, x_tocHtml, x_md, x_mdPos, x_mdRest, g_Pub
 ' NOTE: Request.CodePage is NOT settable in this ASP build (get and set both
 ' raise 800a01b6), so input query params are UTF-8-decoded manually in qGet
 ' below (which reads the raw query string from ServerVariables("QUERY_STRING")).
@@ -51,6 +51,10 @@ If x_mdPos > 0 Then
 Else
     g_SiteBase = "/"
 End If
+' g_Pub: base for every generated page link. The URL Rewrite rule serves
+' /post.asp from asp/post.asp in-process, so links stay at the site root and
+' the browser never shows the internal folder.
+g_Pub = g_SiteBase
 ' --- prebuilt data cache ----------------------------------------------------
 ' scripts/build-cache.vbs performs the full content build. Each request checks
 ' only the generated file stamp and loads it when Application is empty/stale.
@@ -274,28 +278,28 @@ Function homeUrl()
 End Function
 
 Function tagsUrl()
-    tagsUrl = g_Base & "tags.asp"
+    tagsUrl = g_Pub & "tags.asp"
 End Function
 
 Function linksUrl()
-    linksUrl = g_Base & "links.asp"
+    linksUrl = g_Pub & "links.asp"
 End Function
 
 Function momentsUrl()
-    momentsUrl = g_Base & "moments.asp"
+    momentsUrl = g_Pub & "moments.asp"
 End Function
 
 Function momentsPageUrl(page)
-    If page <= 1 Then momentsPageUrl = g_Base & "moments.asp" Else momentsPageUrl = g_Base & "moments.asp?page=" & D_Str(page)
+    If page <= 1 Then momentsPageUrl = g_Pub & "moments.asp" Else momentsPageUrl = g_Pub & "moments.asp?page=" & D_Str(page)
 End Function
 
 Function archivesUrl()
-    archivesUrl = g_Base & "archives.asp"
+    archivesUrl = g_Pub & "archives.asp"
 End Function
 
 Function archivePageUrl(year, page)
     Dim u
-    u = g_Base & "archives.asp"
+    u = g_Pub & "archives.asp"
     If Len(D_Str(year)) > 0 Then u = u & "?year=" & Utf8UrlEncode(D_Str(year))
     If page > 1 Then
         If Len(D_Str(year)) > 0 Then u = u & "&page=" & D_Str(page) Else u = u & "?page=" & D_Str(page)
@@ -319,43 +323,43 @@ End Function
 
 ' Article list (moved off the new landing page; nav item #2).
 Function blogUrl()
-    blogUrl = g_Base & "blog.asp"
+    blogUrl = g_Pub & "blog.asp"
 End Function
 
 Function blogPageUrl(page)
-    If page <= 1 Then blogPageUrl = g_Base & "blog.asp" Else blogPageUrl = g_Base & "blog.asp?page=" & D_Str(page)
+    If page <= 1 Then blogPageUrl = g_Pub & "blog.asp" Else blogPageUrl = g_Pub & "blog.asp?page=" & D_Str(page)
 End Function
 
 Function postUrl(p)
-    postUrl = g_Base & D_Str(p.Item("url"))
+    postUrl = g_Pub & D_Str(p.Item("url"))
 End Function
 
 Function catUrl(name)
-    catUrl = g_Base & "category.asp?name=" & Utf8UrlEncode(D_Str(name))
+    catUrl = g_Pub & "category.asp?name=" & Utf8UrlEncode(D_Str(name))
 End Function
 
 Function categoryPageUrl(name)
-    categoryPageUrl = g_Base & "category.asp?name=" & Utf8UrlEncode(D_Str(name))
+    categoryPageUrl = g_Pub & "category.asp?name=" & Utf8UrlEncode(D_Str(name))
 End Function
 
 Function tagUrl(name)
-    tagUrl = g_Base & "tag.asp?name=" & Utf8UrlEncode(D_Str(name))
+    tagUrl = g_Pub & "tag.asp?name=" & Utf8UrlEncode(D_Str(name))
 End Function
 
 Function tagPageUrl(name)
-    tagPageUrl = g_Base & "tag.asp?name=" & Utf8UrlEncode(D_Str(name))
+    tagPageUrl = g_Pub & "tag.asp?name=" & Utf8UrlEncode(D_Str(name))
 End Function
 
 Function archiveUrl(year)
-    archiveUrl = g_Base & "archives.asp?year=" & D_Str(year)
+    archiveUrl = g_Pub & "archives.asp?year=" & D_Str(year)
 End Function
 
 Function searchUrl(q)
-    searchUrl = g_Base & "search.asp?q=" & Utf8UrlEncode(D_Str(q))
+    searchUrl = g_Pub & "search.asp?q=" & Utf8UrlEncode(D_Str(q))
 End Function
 
 Function searchPageUrl(q)
-    searchPageUrl = g_Base & "search.asp?q=" & Utf8UrlEncode(D_Str(q))
+    searchPageUrl = g_Pub & "search.asp?q=" & Utf8UrlEncode(D_Str(q))
 End Function
 
 ' asset / body helpers (base = site base path; assets live at the site root,

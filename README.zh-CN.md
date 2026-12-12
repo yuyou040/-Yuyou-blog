@@ -63,19 +63,23 @@ cscript //nologo build-cache.vbs
 
 | 页面 | URL |
 |---|---|
-| 首页 | `asp/index.asp`（`?page=N` 翻页，第 1 页无参数） |
-| 文章 | `asp/post.asp?f=<文件名>` |
-| 归档 | `asp/archives.asp`（`?year=YYYY`） |
-| 标签云 | `asp/tags.asp` |
-| 标签列表 | `asp/tag.asp?name=<UTF-8 编码>` |
-| 分类列表 | `asp/category.asp?name=<UTF-8 编码>` |
-| 搜索 | `asp/search.asp?q=<UTF-8 编码>` |
-| 友链 | `asp/links.asp` |
-| 动态 | `asp/moments.asp`（`?page=N` 分页，每页 `[site]momentsPerPage` 条） |
+| 首页 | `/`（`?page=N` 翻页，第 1 页无参数） |
+| 文章 | `/post.asp?f=<文件名>` |
+| 归档 | `/archives.asp`（`?year=YYYY`） |
+| 标签云 | `/tags.asp` |
+| 标签列表 | `/tag.asp?name=<UTF-8 编码>` |
+| 分类列表 | `/category.asp?name=<UTF-8 编码>` |
+| 搜索 | `/search.asp?q=<UTF-8 编码>` |
+| 友链 | `/links.asp` |
+| 动态 | `/moments.asp`（`?page=N` 分页，每页 `[site]momentsPerPage` 条） |
+
+公开 URL 与物理目录分离：页面文件在 `asp/` 下，`web.config` 里的 URL Rewrite 规则把根级 `/<页面>.asp` 在进程内重写到 `asp/<页面>.asp`，因此地址栏不会出现 `/asp/`；`/index.asp` 会 301 到 `/`。
 
 ## 部署（IIS，单站点）
 
 前置：IIS 已安装 **ASP 角色服务**（服务器管理器 → 添加角色和功能 → IIS → 开发工具 → **ASP**）。
+
+另外必须安装 **URL Rewrite** 模块（`web.config` 用了 `<rewrite>` 段，缺模块整站会 500.19）：https://www.iis.net/downloads/microsoft/url-rewrite
 
 ```text
 # 管理员命令行：一键部署（会先自动构建缓存，再建站点）

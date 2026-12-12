@@ -66,19 +66,23 @@ Rebuild after adding, editing, or deleting files under `content/posts/` or `cont
 
 | Page | URL |
 |---|---|
-| Home | `asp/index.asp` (`?page=N`; page 1 has no parameter) |
-| Post | `asp/post.asp?f=<filename>` |
-| Archives | `asp/archives.asp` (`?year=YYYY`) |
-| Tag cloud | `asp/tags.asp` |
-| Tag list | `asp/tag.asp?name=<UTF-8 encoded>` |
-| Category list | `asp/category.asp?name=<UTF-8 encoded>` |
-| Search | `asp/search.asp?q=<UTF-8 encoded>` |
-| Friend links | `asp/links.asp` |
-| Moments | `asp/moments.asp` (`?page=N`) |
+| Home | `/` (`?page=N`; page 1 has no parameter) |
+| Post | `/post.asp?f=<filename>` |
+| Archives | `/archives.asp` (`?year=YYYY`) |
+| Tag cloud | `/tags.asp` |
+| Tag list | `/tag.asp?name=<UTF-8 encoded>` |
+| Category list | `/category.asp?name=<UTF-8 encoded>` |
+| Search | `/search.asp?q=<UTF-8 encoded>` |
+| Friend links | `/links.asp` |
+| Moments | `/moments.asp` (`?page=N`) |
+
+Public URLs are decoupled from the filesystem: pages live in `asp/`, while a URL Rewrite rule in `web.config` rewrites root-level `/<page>.asp` to `asp/<page>.asp` in-process, so the address bar never shows `/asp/`. `/index.asp` 301-redirects to `/`.
 
 ## Deployment (IIS, Single Site)
 
 Install the IIS **ASP** role service first: Server Manager → Add Roles and Features → Web Server (IIS) → Application Development → **ASP**.
+
+Also install the **URL Rewrite** module (`web.config` uses a `<rewrite>` block; without the module the site answers 500.19): https://www.iis.net/downloads/microsoft/url-rewrite
 
 Run the deployment script from an **elevated** command prompt:
 
