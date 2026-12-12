@@ -9,27 +9,51 @@
 <% If Len(x_extraTail) > 0 Then Response.Write x_extraTail %>
 
 <script>
-/* Theme switch without a reload: add .theme-fade so CSS animates every colour
-   for one second, then flip the root attribute and store the same cookie the
-   server reads (next page renders correctly, no flash). The href on the button
-   still works when JavaScript is off. */
+/* Theme switch without a reload. Preferred path is a View Transition: the
+   browser snapshots the page before and after the attribute flip and
+   crossfades them, so even the background image and gradients fade together
+   (background-image can never be interpolated by a CSS transition).
+   Fallback for older engines: --bg-prev keeps the old background for
+   body::before to fade out while .theme-fade animates every colour.
+   A busy flag swallows clicks during the window instead of letting a second
+   timer cut the first animation short. */
 (function () {
     var link = document.querySelector('.theme-toggle');
     if (!link) return;
     var root = document.documentElement;
+    var busy = false;
+
+    function flip(next) {
+        root.setAttribute('color-mode', next);
+    }
+
+    function fadeFallback(next) {
+        document.body.style.setProperty('--bg-prev', getComputedStyle(document.body).backgroundImage);
+        root.classList.add('theme-fade');
+        requestAnimationFrame(function () { flip(next); });
+        window.setTimeout(function () {
+            root.classList.remove('theme-fade');
+            document.body.style.removeProperty('--bg-prev');
+            busy = false;
+        }, 600);
+    }
+
     link.addEventListener('click', function (e) {
         e.preventDefault();
+        if (busy) return;
+        busy = true;
         var next = root.getAttribute('color-mode') === 'dark' ? 'light' : 'dark';
         var d = new Date();
         d.setTime(d.getTime() + 31536000000);
         document.cookie = 'cmode=' + next + ';path=/;expires=' + d.toUTCString();
-        root.classList.add('theme-fade');
-        requestAnimationFrame(function () {
-            root.setAttribute('color-mode', next);
-            window.setTimeout(function () {
-                root.classList.remove('theme-fade');
-            }, 1000);
-        });
+        var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!calm && typeof document.startViewTransition === 'function') {
+            document.startViewTransition(function () { flip(next); }).finished
+                .then(function () { busy = false; }, function () { busy = false; });
+            window.setTimeout(function () { busy = false; }, 1500);
+        } else {
+            fadeFallback(next);
+        }
     });
 })();
 </script>

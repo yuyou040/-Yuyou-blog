@@ -1117,14 +1117,56 @@ html[color-mode='dark'] .c-textarea:focus {
     .c-submit { width: 100%; }
 }
 
-/* 主题切换的 1 秒颜色过渡：脚本给 <html> 加 .theme-fade，一秒后移除。
-   常驻全站 transition 会让滚动和 hover 变钝，所以只在切换那一刻挂上 */
+/* 主题切换的过渡：颜色类属性可以插值，图片和渐变不能。所以颜色走 0.6s
+   渐变；背景图另用 body::before 叠一层"切换前的图"淡出，形成交叉溶解。
+   常驻全站 transition 会让滚动和 hover 变钝，只在切换那一刻挂类 */
 html.theme-fade,
 html.theme-fade body,
 html.theme-fade body *,
 html.theme-fade body *::before,
 html.theme-fade body *::after {
-    transition: background-color 1s ease, border-color 1s ease,
-        color 1s ease, box-shadow 1s ease, fill 1s ease,
-        outline-color 1s ease, text-decoration-color 1s ease !important;
+    transition: background-color 0.6s ease-in-out, border-color 0.6s ease-in-out,
+        color 0.6s ease-in-out, box-shadow 0.6s ease-in-out, fill 0.6s ease-in-out,
+        filter 0.6s ease-in-out, opacity 0.6s ease-in-out !important;
+}
+
+/* 旧背景层：footer.asp 把切换前的 background-image 写进 --bg-prev，
+   这层盖住新背景后再淡出，整屏底色就不会"啪"地换掉 */
+html.theme-fade body {
+    isolation: isolate;
+}
+html.theme-fade body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-image: var(--bg-prev);
+    pointer-events: none;
+    animation: theme-bg-out 0.6s ease-in-out forwards;
+}
+@keyframes theme-bg-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+/* 系统开了减少动态效果时，切换直接完成 */
+@media (prefers-reduced-motion: reduce) {
+    html.theme-fade,
+    html.theme-fade body,
+    html.theme-fade body *,
+    html.theme-fade body *::before,
+    html.theme-fade body *::after {
+        transition-duration: 0.01ms !important;
+    }
+    html.theme-fade body::before {
+        animation: none !important;
+    }
+}
+
+/* 主路径：整页快照交叉淡化。浏览器对整页做 old/new 两张快照，
+   连背景图、渐变、图标都能一起淡过去，避免了"底色瞬换、文字慢变"的割裂 */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.35s;
+    animation-timing-function: ease-in-out;
 }
