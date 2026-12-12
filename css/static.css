@@ -1170,3 +1170,10 @@ html.theme-fade body::before {
     animation-duration: 0.35s;
     animation-timing-function: ease-in-out;
 }
+
+/* 快照期间导航区的 :hover 会失效（指针被快照层挡住），--navp 会掉回 0，
+   蓝底就"消失再渐显"。切换时由脚本挂上 .nav-hold 顶住，鼠标一动即交还 */
+#header.nav-hold {
+    --navp: 1;
+    transition: --navp 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}

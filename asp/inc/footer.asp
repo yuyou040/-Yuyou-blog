@@ -27,6 +27,25 @@
         root.setAttribute('color-mode', next);
     }
 
+    /* During the snapshot the pointer sits over the view-transition layer, so
+       #header:hover stops matching and --navp drops to 0 - the nav bar loses its
+       blue background and then fades it back in. Hold it at 1 for the length of
+       the transition, then hand control back on the next pointer move or wheel. */
+    function holdNav() {
+        var header = document.getElementById('header');
+        if (!header) return;
+        header.classList.add('nav-hold');
+        function release() {
+            header.classList.remove('nav-hold');
+            document.removeEventListener('mousemove', release, true);
+            document.removeEventListener('wheel', release, true);
+        }
+        window.setTimeout(function () {
+            document.addEventListener('mousemove', release, true);
+            document.addEventListener('wheel', release, true);
+        }, 400);
+    }
+
     function fadeFallback(next) {
         document.body.style.setProperty('--bg-prev', getComputedStyle(document.body).backgroundImage);
         root.classList.add('theme-fade');
@@ -48,6 +67,7 @@
         document.cookie = 'cmode=' + next + ';path=/;expires=' + d.toUTCString();
         var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (!calm && typeof document.startViewTransition === 'function') {
+            holdNav();
             document.startViewTransition(function () { flip(next); }).finished
                 .then(function () { busy = false; }, function () { busy = false; });
             window.setTimeout(function () { busy = false; }, 1500);
