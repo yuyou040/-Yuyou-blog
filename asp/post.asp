@@ -68,7 +68,7 @@ If IsObject(x_post) And Not (x_post Is Nothing) Then
             If Not x_seenHeadingIds.Exists(x_headingId) Then x_seenHeadingIds.Add x_headingId, True
 
             If x_headingTitle <> "" Then
-                x_tocItems = x_tocItems & "<div class=""zuijin post-toc-item""><p><a href=""#" & hEsc(x_headingId) & """>" & hEsc(x_headingTitle) & "</a></p><hr /></div>"
+                x_tocItems = x_tocItems & "<div class=""zuijin post-toc-item""><p><a href=""#" & hEsc(x_headingId) & """ title=""" & hEsc(x_headingTitle) & """>" & hEsc(x_headingTitle) & "</a></p><hr /></div>"
             End If
 
             x_bodyWithIds = x_bodyWithIds & Mid(x_body, x_lastPos + 1, x_h3Match.FirstIndex - x_lastPos) & x_openTag & x_headingHtml & x_closeTag
