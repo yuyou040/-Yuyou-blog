@@ -215,13 +215,16 @@ Function RightBarHtml()
 End Function
 
 ' --- tag cloud ---------------------------------------------------------------
+' Random size/colour class (tags1..tags12) is assigned server-side (no JS):
+' styles live in TagsTailHtml below.
 Function TagCloudHtml()
     Dim q, s, tags, i
     q = Chr(34)
     s = "            <div id=" & q & "tags" & q & ">" & vbCrLf
     tags = g_Data.Item("tags")
+    Randomize
     For i = 0 To UBound(tags)
-        s = s & "                <p data-count=" & q & tags(i).Item("count") & q & "><a href=" & q & hEsc(tagUrl(D_Str(tags(i).Item("name")))) & q & ">" & hEsc(D_Str(tags(i).Item("name"))) & "</a></p>" & vbCrLf
+        s = s & "                <p class=" & q & "tags" & (Int(Rnd() * 12) + 1) & q & " data-count=" & q & tags(i).Item("count") & q & "><a href=" & q & hEsc(tagUrl(D_Str(tags(i).Item("name")))) & q & ">" & hEsc(D_Str(tags(i).Item("name"))) & "</a></p>" & vbCrLf
     Next
     s = s & "            </div>"
     TagCloudHtml = s
@@ -260,20 +263,7 @@ Function TagsTailHtml()
     s = s & "        #tags .tags11 { color: var(--tag5); font-size: 14px; }" & nl
     s = s & "        #tags .tags12 { color: var(--tag6); font-size: 14px; }" & nl
     s = s & "        #tags p:hover { color: var(--primary);}" & nl
-    s = s & "    </style>" & nl
-    s = s & "    <script>" & nl
-    s = s & "        (function () {" & nl
-    s = s & "            function go() {" & nl
-    s = s & "                var ps = document.querySelectorAll('#tags p'), i, n;" & nl
-    s = s & "                for (i = 0; i < ps.length; i++) {" & nl
-    s = s & "                    n = Math.floor(Math.random() * 12) + 1;" & nl
-    s = s & "                    ps[i].className = (ps[i].className ? ps[i].className + ' ' : '') + 'tags' + n;" & nl
-    s = s & "                }" & nl
-    s = s & "            }" & nl
-    s = s & "            if (document.readyState !== 'loading') go();" & nl
-    s = s & "            else document.addEventListener('DOMContentLoaded', go);" & nl
-    s = s & "        })();" & nl
-    s = s & "    </script>"
+    s = s & "    </style>"
     TagsTailHtml = s
 End Function
 
@@ -348,11 +338,12 @@ Function MomentItemHtml(m, idx)
         End If
         s = s & "                        <div class=" & q & "dongtai_img " & cls & q & ">" & vbCrLf
         For i = 0 To shown - 1
-            s = s & "                            <div class=" & q & "dongtai_cell" & q & "><img src=" & q & hEsc(coverUrl(D_Str(imgs(i)))) & q & " />"
+            s = s & "                            <div class=" & q & "dongtai_cell" & q & ">" & vbCrLf
+            s = s & "                                <button type=" & q & "button" & q & " class=" & q & "dongtai_cell_btn" & q & " popovertarget=" & q & "lb-" & D_Str(idx) & "-" & i & q & "><img src=" & q & hEsc(coverUrl(D_Str(imgs(i)))) & q & " loading=" & q & "lazy" & q & " /></button>" & vbCrLf
             If i = shown - 1 And more > 0 Then
-                s = s & "<span class=" & q & "dongtai_more" & q & ">" & uiGet("momentsMore") & "</span>"
+                s = s & "                                <button type=" & q & "button" & q & " class=" & q & "dongtai_more" & q & " popovertarget=" & q & "lb-" & D_Str(idx) & "-9" & q & ">" & uiGet("momentsMore") & "</button>" & vbCrLf
             End If
-            s = s & "</div>" & vbCrLf
+            s = s & "                            </div>" & vbCrLf
         Next
         s = s & "                        </div>" & vbCrLf
     End If
@@ -375,9 +366,11 @@ Function MomentsHtml(parr, total)
     s = s & "                    <div class=" & q & "dongtai_input" & q & ">" & vbCrLf
     s = s & "                        <textarea id=" & q & "dongtaiText" & q & " placeholder=" & q & hEsc(uiGet("momentsPlaceholder")) & q & " rows=" & q & "3" & q & "></textarea>" & vbCrLf
     s = s & "                        <div class=" & q & "dongtai_btns" & q & ">" & vbCrLf
-    s = s & "                            <a href=" & q & "javascript:;" & q & " id=" & q & "dongtaiPublish" & q & ">" & uiGet("momentsPublish") & "</a>" & vbCrLf
+    s = s & "                            <details class=" & q & "dongtai_publish" & q & ">" & vbCrLf
+    s = s & "                                <summary id=" & q & "dongtaiPublish" & q & ">" & uiGet("momentsPublish") & "</summary>" & vbCrLf
+    s = s & "                                <div id=" & q & "dongtaiTip" & q & " class=" & q & "dongtai_tip" & q & ">" & uiGet("momentsTip") & "</div>" & vbCrLf
+    s = s & "                            </details>" & vbCrLf
     s = s & "                        </div>" & vbCrLf
-    s = s & "                        <div id=" & q & "dongtaiTip" & q & " class=" & q & "dongtai_tip" & q & ">" & uiGet("momentsTip") & "</div>" & vbCrLf
     s = s & "                    </div>" & vbCrLf
     s = s & "                </div>" & vbCrLf
     If total < 1 Then
@@ -392,140 +385,37 @@ Function MomentsHtml(parr, total)
 End Function
 
 ' --- lightbox (image modal viewer) -------------------------------------------
-' JS string escaper for embedding URLs in a <script> literal.
-Function JsEsc(s)
-    Dim v, bs, dq
-    bs = Chr(92)
-    dq = Chr(34)
-    v = D_Str(s)
-    v = Replace(v, bs, bs & bs)
-    v = Replace(v, dq, bs & dq)
-    JsEsc = v
-End Function
-
-' <script> block: var DONGTAI_IMAGES = [ [urls of item0], [urls of item1], ... ]
-' (aligned with data-idx order of the rendered slice).
-Function MomentsImgDataHtml(parr)
-    Dim s, i, m, imgs, k, n
-    s = "    <script>" & vbCrLf
-    s = s & "        var DONGTAI_IMAGES = [" & vbCrLf
+' Pure HTML + CSS: every image gets its own <div popover="auto"> overlay, opened
+' by a popovertarget button on its cell (no JS). Opening one auto-closes the
+' previous one (both are popover="auto"); prev/next/close are popovertarget
+' buttons rendered by ASP, so first/last item arrows appear only when they
+' exist, exactly like the old JS version did with style.display.
+' popovertarget ids: "lb-{momentIndex}-{imageIndex}".
+Function MomentsPopoversHtml(parr)
+    Dim q, s, i, m, imgs, k, n
+    q = Chr(34)
+    s = ""
+    If IsNull(parr) Or Not IsArray(parr) Then MomentsPopoversHtml = s : Exit Function
     For i = 0 To UBound(parr)
         Set m = parr(i)
         imgs = m.Item("images")
         n = 0
         If Not IsNull(imgs) And IsArray(imgs) Then n = UBound(imgs) + 1
-        s = s & "            ["
         For k = 0 To n - 1
-            If k > 0 Then s = s & ","
-            s = s & Chr(34) & JsEsc(D_Str(coverUrl(D_Str(imgs(k))))) & Chr(34)
+            s = s & "    <div class=" & q & "lb-pop" & q & " id=" & q & "lb-" & i & "-" & k & q & " popover=" & q & "auto" & q & ">" & vbCrLf
+            s = s & "        <img src=" & q & hEsc(coverUrl(D_Str(imgs(k)))) & q & " loading=" & q & "lazy" & q & " alt=" & q & q & ">" & vbCrLf
+            If k > 0 Then
+                s = s & "        <button type=" & q & "button" & q & " class=" & q & "lb-prev" & q & " popovertarget=" & q & "lb-" & i & "-" & (k - 1) & q & ">" & ChrW(10094) & "</button>" & vbCrLf
+            End If
+            If k < n - 1 Then
+                s = s & "        <button type=" & q & "button" & q & " class=" & q & "lb-next" & q & " popovertarget=" & q & "lb-" & i & "-" & (k + 1) & q & ">" & ChrW(10095) & "</button>" & vbCrLf
+            End If
+            s = s & "        <button type=" & q & "button" & q & " class=" & q & "lb-close" & q & " popovertarget=" & q & "lb-" & i & "-" & k & q & ">" & ChrW(10005) & "</button>" & vbCrLf
+            s = s & "        <span class=" & q & "lb-count" & q & ">" & (k + 1) & " / " & n & "</span>" & vbCrLf
+            s = s & "    </div>" & vbCrLf
         Next
-        s = s & "]"
-        If i < UBound(parr) Then s = s & ","
-        s = s & vbCrLf
     Next
-    s = s & "        ];" & vbCrLf
-    s = s & "    </script>"
-    MomentsImgDataHtml = s
-End Function
-
-' Static overlay markup (appended at the page tail).
-Function MomentsLightboxHtml()
-    Dim q, s
-    q = Chr(34)
-    s = "    <div id=" & q & "lightbox" & q & ">" & vbCrLf
-    s = s & "        <img id=" & q & "lightboxImg" & q & " alt=" & q & q & ">" & vbCrLf
-    s = s & "        <span id=" & q & "lightboxClose" & q & ">" & ChrW(10005) & "</span>" & vbCrLf
-    s = s & "        <a id=" & q & "lightboxPrev" & q & " href=" & q & "javascript:;" & q & ">" & ChrW(10094) & "</a>" & vbCrLf
-    s = s & "        <a id=" & q & "lightboxNext" & q & " href=" & q & "javascript:;" & q & ">" & ChrW(10095) & "</a>" & vbCrLf
-    s = s & "        <span id=" & q & "lightboxCount" & q & "></span>" & vbCrLf
-    s = s & "    </div>" & vbCrLf
-    s = s & LightboxScriptHtml()
-    MomentsLightboxHtml = s
-End Function
-
-' Vanilla lightbox script (inlined; replaces the old js/lightbox.js, no jQuery).
-' Behaviours kept identical: click a tile -> open from that tile; click the
-' "see more" badge -> open from the 10th image; background / x closes;
-' left/right arrows and Esc work while open. URLs come from DONGTAI_IMAGES.
-Function LightboxScriptHtml()
-    Dim s, nl
-    nl = vbCrLf
-    s = "    <script>" & nl
-    s = s & "    (function () {" & nl
-    s = s & "        function init() {" & nl
-    s = s & "            var box = document.getElementById('lightbox');" & nl
-    s = s & "            if (!box) return;" & nl
-    s = s & "            var img = document.getElementById('lightboxImg');" & nl
-    s = s & "            var cnt = document.getElementById('lightboxCount');" & nl
-    s = s & "            var prev = document.getElementById('lightboxPrev');" & nl
-    s = s & "            var next = document.getElementById('lightboxNext');" & nl
-    s = s & "            var list = [], cur = 0;" & nl
-    s = s & "" & nl
-    s = s & "            function show() {" & nl
-    s = s & "                if (!list.length) return;" & nl
-    s = s & "                img.src = list[cur];" & nl
-    s = s & "                cnt.textContent = (cur + 1) + ' / ' + list.length;" & nl
-    s = s & "                prev.style.display = (list.length > 1 && cur > 0) ? '' : 'none';" & nl
-    s = s & "                next.style.display = (list.length > 1 && cur < list.length - 1) ? '' : 'none';" & nl
-    s = s & "            }" & nl
-    s = s & "            function open(urls, i) {" & nl
-    s = s & "                list = urls || [];" & nl
-    s = s & "                cur = i;" & nl
-    s = s & "                if (cur < 0) cur = 0;" & nl
-    s = s & "                if (cur > list.length - 1) cur = list.length - 1;" & nl
-    s = s & "                box.classList.add('on');" & nl
-    s = s & "                document.body.style.overflow = 'hidden';" & nl
-    s = s & "                show();" & nl
-    s = s & "            }" & nl
-    s = s & "            function close() {" & nl
-    s = s & "                box.classList.remove('on');" & nl
-    s = s & "                img.removeAttribute('src');" & nl
-    s = s & "                document.body.style.overflow = '';" & nl
-    s = s & "            }" & nl
-    s = s & "            function step(d) {" & nl
-    s = s & "                var n = cur + d;" & nl
-    s = s & "                if (n >= 0 && n < list.length) { cur = n; show(); }" & nl
-    s = s & "            }" & nl
-    s = s & "            function urlsOf(el) {" & nl
-    s = s & "                var item = el.closest('.dongtai_item');" & nl
-    s = s & "                if (!item) return [];" & nl
-    s = s & "                var idx = parseInt(item.getAttribute('data-idx'), 10);" & nl
-    s = s & "                return (window.DONGTAI_IMAGES && window.DONGTAI_IMAGES[idx]) || [];" & nl
-    s = s & "            }" & nl
-    s = s & "            function cellIndex(el) {" & nl
-    s = s & "                var cells = el.parentNode.querySelectorAll('.dongtai_cell'), i;" & nl
-    s = s & "                for (i = 0; i < cells.length; i++) { if (cells[i] === el) return i; }" & nl
-    s = s & "                return 0;" & nl
-    s = s & "            }" & nl
-    s = s & "" & nl
-    s = s & "            var bar = document.getElementById('center_bar');" & nl
-    s = s & "            if (bar) {" & nl
-    s = s & "                bar.addEventListener('click', function (e) {" & nl
-    s = s & "                    var cell = e.target.closest('.dongtai_cell');" & nl
-    s = s & "                    if (!cell) return;" & nl
-    s = s & "                    var urls = urlsOf(cell);" & nl
-    s = s & "                    if (!urls.length) return;" & nl
-    s = s & "                    if (e.target.closest('.dongtai_more')) open(urls, 9);" & nl
-    s = s & "                    else open(urls, cellIndex(cell));" & nl
-    s = s & "                });" & nl
-    s = s & "            }" & nl
-    s = s & "            var closeBtn = document.getElementById('lightboxClose');" & nl
-    s = s & "            if (closeBtn) closeBtn.addEventListener('click', function (e) { e.stopPropagation(); close(); });" & nl
-    s = s & "            prev.addEventListener('click', function (e) { e.stopPropagation(); step(-1); });" & nl
-    s = s & "            next.addEventListener('click', function (e) { e.stopPropagation(); step(1); });" & nl
-    s = s & "            box.addEventListener('click', function (e) { if (e.target === box) close(); });" & nl
-    s = s & "            document.addEventListener('keydown', function (e) {" & nl
-    s = s & "                if (!box.classList.contains('on')) return;" & nl
-    s = s & "                if (e.key === 'Escape') close();" & nl
-    s = s & "                else if (e.key === 'ArrowRight') step(1);" & nl
-    s = s & "                else if (e.key === 'ArrowLeft') step(-1);" & nl
-    s = s & "            });" & nl
-    s = s & "        }" & nl
-    s = s & "        if (document.readyState !== 'loading') init();" & nl
-    s = s & "        else document.addEventListener('DOMContentLoaded', init);" & nl
-    s = s & "    })();" & nl
-    s = s & "    </script>"
-    LightboxScriptHtml = s
+    MomentsPopoversHtml = s
 End Function
 
 ' --- moments slice for page `page` (mirrors IndexSlice) -----------------------

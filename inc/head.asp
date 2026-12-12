@@ -1,15 +1,50 @@
+<%
+' --- theme (pure ASP, no JS): explicit cookie > host-clock default ------------
+' IIS runs on this machine, so Hour(Now) IS the local computer time:
+' dark 18:00-05:59, light 06:00-17:59. A saved cookie always wins.
+' ?theme=dark|light on ANY page sets a 1-year cookie, then redirects to the
+' same URL with the theme param stripped, so links stay clean.
+x_autoMode = "light"
+If Hour(Now) >= 18 Or Hour(Now) < 6 Then x_autoMode = "dark"
+' Request.Cookies("x") returns an OBJECT here (D_Str would flatten it to ""),
+' so coerce with & "" -- the default property yields the value when present.
+x_colorMode = LCase(Request.Cookies("cmode") & "")
+If x_colorMode <> "dark" And x_colorMode <> "light" Then x_colorMode = x_autoMode
+x_qs = ""
+For Each x_k In Request.QueryString
+    If LCase(x_k) <> "theme" Then
+        If Len(x_qs) > 0 Then x_qs = x_qs & "&"
+        x_qs = x_qs & Server.URLEncode(x_k) & "=" & Server.URLEncode(Request.QueryString(x_k))
+    End If
+Next
+' NOTE: Request.QueryString("x") is an IStringList OBJECT, so D_Str() would
+' flatten it to "" -- compare directly, VBScript coerces via the default prop.
+x_reqTheme = LCase(Request.QueryString("theme"))
+If x_reqTheme = "dark" Or x_reqTheme = "light" Then
+    x_colorMode = x_reqTheme
+    Response.Cookies("cmode") = x_reqTheme
+    Response.Cookies("cmode").Path = "/"
+    Response.Cookies("cmode").Expires = Date + 365
+    x_cleanUrl = Request.ServerVariables("SCRIPT_NAME")
+    If Len(x_qs) > 0 Then x_cleanUrl = x_cleanUrl & "?" & x_qs
+    Response.Redirect x_cleanUrl
+End If
+' toggle href used by inc/header.asp: same URL + theme=<opposite>
+x_themeUrl = Request.ServerVariables("SCRIPT_NAME") & "?"
+If Len(x_qs) > 0 Then x_themeUrl = x_themeUrl & x_qs & "&"
+If x_colorMode = "dark" Then
+    x_themeUrl = x_themeUrl & "theme=light"
+Else
+    x_themeUrl = x_themeUrl & "theme=dark"
+End If
+%>
 <!DOCTYPE html>
-<html color-mode="light">
+<html color-mode="<%= x_colorMode %>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><%= hEsc(x_pageTitle) %>&nbsp;|&nbsp;<%= hEsc(D_Str(g_Site.Item("title"))) %></title>
     <link rel="icon" href="<%= g_Base %>img/favicon.ico">
-    <script>
-    /* Set the saved theme BEFORE the stylesheet loads so the first paint
-       already uses the right mode (no light->dark flash/animation on refresh) */
-    document.documentElement.setAttribute('color-mode', localStorage.getItem('color-mode') || 'light');
-    </script>
     <%
     ' Cache-busting: version = last-modified minute of the newer CSS file,
     ' so any CSS edit forces browsers to fetch fresh styles (no stale layout).
@@ -18,75 +53,13 @@
     x_cssM = x_fso.GetFile(g_Root & "css\index.css").DateLastModified
     x_cssM2 = x_fso.GetFile(g_Root & "css\static.css").DateLastModified
     If x_cssM2 > x_cssM Then x_cssM = x_cssM2
-    x_cssVer = Year(x_cssM) & "-" & Month(x_cssM) & "-" & Day(x_cssM) & "-" & Hour(x_cssM) & "-" & Minute(x_cssM)
+    x_cssM3 = x_fso.GetFile(g_Root & "css\home.css").DateLastModified
+    If x_cssM3 > x_cssM Then x_cssM = x_cssM3
+    x_cssVer = Year(x_cssM) & "-" & Month(x_cssM) & "-" & Day(x_cssM) & "-" & Hour(x_cssM) & "-" & Minute(x_cssM) & "-" & Second(x_cssM)
     %>
     <link rel="stylesheet" href="<%= g_Base %>css/index.css?v=<%= x_cssVer %>">
     <link rel="stylesheet" href="<%= g_Base %>css/static.css?v=<%= x_cssVer %>">
-    <script>
-    /* Site script (vanilla JS, inlined; no external library needed).
-       Theme / viewport fit / search entry / back-to-top only.
-       Date + nav highlight are server-rendered in inc/header.asp;
-       images use the native loading="lazy" attribute. */
-    (function () {
-        function ready(fn) {
-            if (document.readyState !== 'loading') fn();
-            else document.addEventListener('DOMContentLoaded', fn);
-        }
-        ready(function () {
-            var basePath = '';
-
-            // Narrow screens: zoom the fixed 1200px layout (zoom affects layout,
-            // transform:scale does not, so scrollbars stay correct).
-            function fitViewport() {
-                var w = document.documentElement.clientWidth;
-                document.body.style.zoom = w < 1101 ? String(w / 1200) : '';
-            }
-            fitViewport();
-            window.addEventListener('resize', fitViewport);
-
-            // Theme: color-mode on <html> + page background image
-            function applyTheme(mode) {
-                document.documentElement.setAttribute('color-mode', mode);
-                try { localStorage.setItem('color-mode', mode); } catch (e) { }
-                document.body.style.background = 'url(' + basePath + 'img/' + (mode === 'dark' ? 'bg2.jpg' : 'bg.jpg') + ')';
-                document.body.style.transition = '0.4s';
-            }
-            var saved = null;
-            try { saved = localStorage.getItem('color-mode'); } catch (e) { }
-            applyTheme(saved || 'light');
-            var toggles = document.querySelectorAll('.theme-toggle'), t;
-            for (t = 0; t < toggles.length; t++) {
-                toggles[t].addEventListener('click', function () {
-                    var cur = document.documentElement.getAttribute('color-mode') || 'light';
-                    applyTheme(cur === 'dark' ? 'light' : 'dark');
-                });
-            }
-
-            // Search entry
-            var searches = document.querySelectorAll('.nav-search'), s;
-            for (s = 0; s < searches.length; s++) {
-                searches[s].addEventListener('click', function () {
-                    window.location.href = basePath + 'search.asp';
-                });
-            }
-
-            // Back to top: show after scrolling 500px
-            var backtop = document.querySelector('.backtop');
-            if (backtop) {
-                function toggleBacktop() {
-                    backtop.style.display = window.pageYOffset >= 500 ? 'block' : 'none';
-                }
-                toggleBacktop();
-                window.addEventListener('scroll', toggleBacktop);
-                backtop.addEventListener('click', function () {
-                    if ('scrollBehavior' in document.documentElement.style) {
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                    } else {
-                        window.scrollTo(0, 0);
-                    }
-                });
-            }
-        });
-    })();
-    </script>
+    <link rel="stylesheet" href="<%= g_Base %>css/home.css?v=<%= x_cssVer %>">
+    <!-- 站内已无 JS：窄屏自适应改由 css/index.css 末尾的媒体查询重排
+         （原先用 fitViewport 把 1200px 设计稿整体 zoom 缩小，已移除） -->
 </head>

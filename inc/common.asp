@@ -235,6 +235,8 @@ Function navActive(navKey)
         active = "links"
     ElseIf InStr(p, "/moments.asp") > 0 Then
         active = "moments"
+    ElseIf InStr(p, "/blog.asp") > 0 Then
+        active = "blog"
     ElseIf InStr(p, "/post.asp") = 0 And InStr(p, "/search.asp") = 0 Then
         active = "home"
     End If
@@ -296,6 +298,15 @@ End Function
 
 Function indexUrl(page)
     If page <= 1 Then indexUrl = g_Base & "index.asp" Else indexUrl = g_Base & "index.asp?page=" & D_Str(page)
+End Function
+
+' Article list (moved off the new landing page; nav item #2).
+Function blogUrl()
+    blogUrl = g_Base & "blog.asp"
+End Function
+
+Function blogPageUrl(page)
+    If page <= 1 Then blogPageUrl = g_Base & "blog.asp" Else blogPageUrl = g_Base & "blog.asp?page=" & D_Str(page)
 End Function
 
 Function postUrl(p)

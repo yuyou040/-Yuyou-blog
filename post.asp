@@ -143,7 +143,7 @@ End If
     var activeIndex = -1;
     var ticking = false;
     var isFixed = false;
-    var stickyTop = 16;
+    var stickyTop = 76; /* 60px sticky nav + 16px breathing room */
     function scheduleFrame(callback) {
         if (window.requestAnimationFrame) window.requestAnimationFrame(callback);
         else window.setTimeout(callback, 16);

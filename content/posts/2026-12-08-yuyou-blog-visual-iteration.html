@@ -1,0 +1,43 @@
+---
+id: 88
+title: "重构 Yuyou'blog：一场从模板感中突围的视觉迭代"
+date: 2026-12-08
+category: 技术向
+tags: CSS重构, 暗色模式, 样式隔离, 前端优化, Classic ASP
+brief: "用设计技能重构博客视觉，从模板感中突围的细节探索"
+cover: img/ui-optimization-ios-cover.jpg
+slug: yuyou-blog-visual-iteration
+---
+<p>Yuyou'blog 一直是 Classic ASP + IIS 架构，像被套上统一模板的旧照片：橙色点缀像褪色的色块，标签裸排像散落的药丸，卡片阴影发灰，标题层级也在打架。这种视觉混乱让我决定用一个设计 Skill 来重启它。</p>
+
+<h3>设计诊断：从模板感中破局</h3>
+<p>设计技能的流程像拆解老式钟表：先读源码诊断，再给出三个视觉方向。我选择了「保留蓝白、只做精修」的路线。最基础的调整是清掉所有橙色——导航 hover、日期、灯箱关闭按钮这些曾经喧宾夺主的点缀，如今都淡出了视野。</p>
+<p>卡片阴影的改造堪称一次视觉手术。我定义了一个 <code>--card-shadow</code> 变量，亮色用石板色柔影；暗色则额外叠一圈白色光环。纯黑阴影在暗色背景上等于消失，卡片会像浮在黑洞上；加一圈 <code>rgba(255,255,255,0.13)</code> 的环，边界才重新立起来：</p>
+<pre><code>:root {
+  --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+}
+
+html[color-mode='dark'] {
+  --card-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.13),
+    0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.card {
+  box-shadow: var(--card-shadow);
+}</code></pre>
+<p>标题从 15px 提到 17px/700，统计数字 20px 提到 22px/700，元信息加细分隔线。这些微调像给视觉系统做了一次深层清洁，让信息层级重新建立秩序。</p>
+
+<h3>文章页调整：让标题重新说话</h3>
+<p>第二轮调整聚焦文章页，最大的问题在于 h2 的层级混乱：它和正文 h3 一样大，读者根本看不出章节起点。<code>.neirong h2</code> 从 18px 提到 22px/700，终于和正文拉开清晰的视觉差；正文 <code>p</code> 间距从 8px 改到 12px，让文字呼吸更自由；<code>pre</code> 代码块换成 <code>#f6f8fa</code> 底色加 <code>#e1e4e8</code> 细边，行高 1.65，读起来不再刺眼。</p>
+<p>元信息 <code>.spanneirong</code> 左对齐并加了一条底部分隔线，像老式台历的分隔，既现代又保留一点手工温度；标签也改成了圆角药丸，像给文字穿上圆润的外衣。</p>
+
+<h3>暗色模式的暗礁与调试陷阱</h3>
+<p>暗色模式最让我头疼的是站点末尾那条 <code>html[color-mode='dark'] .neirong * { background-color: transparent !important }</code>。它会把药丸标签的背景直接清空，所以必须给标签单独写一条 <code>!important</code> 的暗色覆盖：</p>
+<pre><code>html[color-mode='dark'] .spanneirong .cardtag {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}</code></pre>
+<p>调试时还遇到一个更让人沮丧的「假 bug」：用 <code>setAttribute</code> 切换 <code>color-mode</code> 后立刻读 <code>getComputedStyle</code>，会读到旧值，因为样式重算滞后了一帧。必须等 500ms 或强制重排后再读，否则会误以为改动没生效。这个发现让我重新理解了浏览器的样式重算机制。</p>
+
+<h3>最终验证：守住结构的完整性</h3>
+<p>最后验证覆盖了亮色和暗色两种模式，并检查 <code>documentElement.scrollWidth &lt;= clientWidth</code>，确认没有横向溢出。所有改动都严格限制在正文排版，没有动三栏布局、导航、封面尺寸和目录的 sticky JS。这种克制让我想起设计里那句「少即是多」——有些边界，永远值得守住。</p>

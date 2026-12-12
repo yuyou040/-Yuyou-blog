@@ -3,21 +3,9 @@
 <%
 x_pageTitle = uiGet("navMoments")
 Set x_pg = MomentsSlice(qGetInt("page", 1))
-x_extraTail = "    <script>" & vbCrLf & _
-    "    (function () {" & vbCrLf & _
-    "        document.addEventListener('DOMContentLoaded', function () {" & vbCrLf & _
-    "            var b = document.getElementById('dongtaiPublish');" & vbCrLf & _
-    "            var t = document.getElementById('dongtaiTip');" & vbCrLf & _
-    "            if (!b || !t) return;" & vbCrLf & _
-    "            b.addEventListener('click', function () {" & vbCrLf & _
-    "                var hidden = (t.style.display === 'none' || !t.style.display);" & vbCrLf & _
-    "                t.style.display = hidden ? 'block' : 'none';" & vbCrLf & _
-    "            });" & vbCrLf & _
-    "        });" & vbCrLf & _
-    "    })();" & vbCrLf & _
-    "    </script>"
-If x_pg.Item("n") > 0 Then x_extraTail = x_extraTail & vbCrLf & MomentsImgDataHtml(x_pg.Item("arr"))
-x_extraTail = x_extraTail & vbCrLf & MomentsLightboxHtml()
+' Tail = pure-HTML lightbox popovers (one per image, no JS at all).
+x_extraTail = ""
+If x_pg.Item("n") > 0 Then x_extraTail = x_extraTail & vbCrLf & MomentsPopoversHtml(x_pg.Item("arr"))
 %>
 <!-- #include file="inc/head.asp" -->
 <!-- #include file="inc/header.asp" -->

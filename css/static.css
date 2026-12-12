@@ -64,20 +64,156 @@
     font-weight: 700;
 }
 
-/* 导航 */
+/* ============================================================================
+   导航（全站与首页一致）：顶部透明、无边框；滚动约 90px 或鼠标悬停导航区
+   后淡入蓝色底。纯 CSS 实现：
+   - 注册 --navp 进度变量（0=页面顶部，1=已滚动），由滚动驱动动画驱动；
+   - 背景透明度、文字明暗、图标亮度全部由 --navp 派生，天然同步；
+   - 悬停导航区时 #header 自身声明 --navp:1（元素自身声明恒胜继承值）；
+   - 不支持滚动驱动动画/@property 的浏览器回退为常显蓝底+白字（旧版静态样式）。
+   ============================================================================ */
+@property --navp {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1; /* 不支持滚动驱动动画的浏览器回退为常显蓝底（旧版静态样式） */
+}
+@keyframes nav-progress {
+    from { --navp: 0; }
+    to { --navp: 1; }
+}
+@supports (animation-timeline: scroll()) {
+    body {
+        animation: nav-progress linear both;
+        animation-timeline: scroll();
+        animation-range: 0 90px;
+    }
+}
+#header {
+    position: sticky;
+    top: 0;
+    z-index: 120;
+    /* 默认 0s：滚动时逐帧跟手，鼠标移出时立刻由 --navp:1 回到当前滚动值（页面顶部即瞬间渐隐），
+       不会再出现"渐显还没跑完又被渐隐"的双重过渡 */
+    transition: --navp 0s linear;
+}
+#header:hover {
+    --navp: 1;
+    /* 移入时缓慢渐显，避免鼠标扫过导航就闪一下 */
+    transition: --navp 1.1s cubic-bezier(0.4, 0, 0.2, 1);
+}
 .daohang_a ul li a {
     color: inherit;
     text-decoration: none;
 }
+/* 导航与内容列同宽对齐：ul 撑满内容列宽度（左栏244+间距25+中栏549+间距20+右栏244=1082px，
+   ≥1401px 布局为 1215.67px）。站名贴左缘、日期/图标贴右缘、菜单项居中。 */
+.daohang_a ul {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    width: 1082px;
+    margin: 0 auto;
+}
+@media screen and (min-width: 1401px) {
+    .daohang_a ul {
+        width: 1215.67px;
+    }
+}
+.daohang_a ul li {
+    margin-top: 0;
+}
+.daohang_a ul li:first-child {
+    margin-right: auto;
+}
+.daohang_a #dates {
+    margin-left: auto;
+    /* index.css 有全局 p{margin:auto}，会把 margin-right 也变 auto、
+       和站名的 auto 平分空隙导致日期悬空；显式归零让日期贴住图标 */
+    margin-right: 0;
+    /* display:inline 的 flex 子项在 Blink 下 width:auto 会解析成“撑满容器”，
+       吞掉全部剩余空间导致 auto 边距失效；按内容收缩即可恢复两端对齐 */
+    width: max-content;
+}
+.daohang_a .nav-search,
+.daohang_a .theme-toggle {
+    /* 图标 img 带内联 margin-left（20/25px），固定 40px 锚宽会把 img 挤出
+       ul 右缘 5/15px；width:auto 让锚点收缩包住 img，右缘精确贴内容列 */
+    width: auto;
+    /* 搜索图 25px、灯泡 30px，若按行内基线对齐，两个图标中心会差几像素；
+       统一成 30px 高的居中盒子，两枚图标视觉中线一致 */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+}
+.daohang_a .nav-search img,
+.daohang_a .theme-toggle img {
+    /* 去掉 inline 图底部基线留白，让 img 在盒内真正垂直居中 */
+    display: block;
+    vertical-align: middle;
+}
+.daohang_a {
+    position: relative;
+    background: transparent;
+}
+.daohang_a::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 0;
+    background: var(--surface1);
+    opacity: var(--navp);
+    pointer-events: none;
+}
+.daohang_a > * {
+    position: relative;
+    z-index: 1;
+}
+.daohang_a ul li {
+    color: color-mix(in srgb, var(--element1), #ffffff calc(var(--navp) * 100%));
+    transition: color 0.35s ease, background-color 0.3s ease;
+}
+.daohang_a ul li:hover {
+    color: color-mix(in srgb, var(--primary), #ffffff calc(var(--navp) * 100%));
+    background: color-mix(in srgb, rgba(1, 64, 142, 0.08), rgba(255, 255, 255, 0.16) calc(var(--navp) * 100%));
+}
+#dates {
+    color: color-mix(in srgb, var(--text), #ffffff calc(var(--navp) * 100%));
+    transition: color 0.35s ease;
+}
+.nav-search img,
+.theme-toggle img {
+    filter: brightness(calc(0.35 + var(--navp) * 0.65));
+    transition: filter 0.35s ease;
+}
 .daohang_a ul li.active a {
-    color: #ffffff;
-    font-weight: 700;
-    border-bottom: 2px solid rgba(255, 255, 255, 0.85);
-    padding-bottom: 2px;
+    color: color-mix(in srgb, var(--primary), #ffffff calc(var(--navp) * 100%));
+    border-bottom-color: color-mix(in srgb, var(--primary), rgba(255, 255, 255, 0.85) calc(var(--navp) * 100%));
+    transition: color 0.35s ease, border-color 0.35s ease;
 }
 .daohang_a ul li.brand-active a {
-    color: white;
-    font-weight: bold;
+    color: color-mix(in srgb, var(--primary), #ffffff calc(var(--navp) * 100%));
+}
+html[color-mode='dark'] .daohang_a ul li {
+    color: color-mix(in srgb, #e7edf4, #ffffff calc(var(--navp) * 100%));
+}
+html[color-mode='dark'] .daohang_a ul li:hover {
+    color: #ffffff;
+    background: color-mix(in srgb, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.16) calc(var(--navp) * 100%));
+}
+html[color-mode='dark'] #dates {
+    color: color-mix(in srgb, rgba(255, 255, 255, 0.75), #ffffff calc(var(--navp) * 100%));
+}
+html[color-mode='dark'] .nav-search img,
+html[color-mode='dark'] .theme-toggle img {
+    filter: none;
+}
+html[color-mode='dark'] .daohang_a ul li.active a {
+    color: #ffffff;
+    border-bottom-color: rgba(255, 255, 255, 0.85);
 }
 
 /* 卡片内链接 */
@@ -308,4 +444,482 @@ html[color-mode='dark'] .spanneirong .cardtag {
 }
 html[color-mode='dark'] .neirong table th {
     background-color: #3a4657 !important;
+}
+
+/* ============================================================================
+   进场动画（全站共用，纯 CSS，无 JS）：
+   1) 首页首屏（hero）区块：普通时间动画，页面加载时依次淡入；
+   2) 首页其余 .reveal 区块：滚动驱动动画（view() 时间线），滚到哪淡到哪；
+   3) 其余页面内容块：首次渲染的 page-enter 时间动画，列表依次浮现。
+   不支持滚动驱动动画的浏览器：滚动渐显退化为直接可见，不影响功能。
+   ============================================================================ */
+@keyframes page-enter {
+    from {
+        opacity: 0;
+        transform: translateY(22px);
+    }
+}
+@keyframes reveal-in {
+    from {
+        opacity: 0;
+        transform: translateY(22px);
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    /* 首屏 hero：加载时进场（时间轴） */
+    .page-home .home-hero .reveal {
+        animation: reveal-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    }
+    .page-home .home-hero .home-badge { animation-delay: 0.05s; }
+    .page-home .home-hero .home-title { animation-delay: 0.15s; }
+    .page-home .home-hero .home-subtitle { animation-delay: 0.25s; }
+    .page-home .home-hero .home-intro { animation-delay: 0.35s; }
+}
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+        /* 首页滚动渐显（view() 时间线）；hero 例外，仍走上面的时间动画 */
+        .page-home .reveal {
+            animation: reveal-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 70%;
+        }
+        .page-home .home-hero .reveal {
+            animation-timeline: normal;
+            animation-range: normal;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #center_bar .zuiclasss > .center,
+    #center_bar .zuiclass,
+    #center_bar #classify,
+    #center_bar #search,
+    #center_bar #stext,
+    #center_bar .guidangbox > h2,
+    #guidangboxlist > .guidangboxlist,
+    #tags p,
+    #youlian > .youlian,
+    #dongtai > .dongtai_top,
+    #dongtai > .dongtai_item {
+        animation: page-enter 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    }
+
+    /* 列表依次浮现，避免整页同时跳动 */
+    #center_bar .zuiclasss > .center:nth-child(2),
+    #guidangboxlist > .guidangboxlist:nth-child(2),
+    #youlian > .youlian:nth-child(2),
+    #dongtai > .dongtai_item:nth-child(2) {
+        animation-delay: 0.06s;
+    }
+    #center_bar .zuiclasss > .center:nth-child(3),
+    #guidangboxlist > .guidangboxlist:nth-child(3),
+    #youlian > .youlian:nth-child(3),
+    #dongtai > .dongtai_item:nth-child(3) {
+        animation-delay: 0.12s;
+    }
+    #center_bar .zuiclasss > .center:nth-child(4),
+    #guidangboxlist > .guidangboxlist:nth-child(4),
+    #youlian > .youlian:nth-child(4),
+    #dongtai > .dongtai_item:nth-child(4) {
+        animation-delay: 0.18s;
+    }
+    #center_bar .zuiclasss > .center:nth-child(5),
+    #guidangboxlist > .guidangboxlist:nth-child(5),
+    #youlian > .youlian:nth-child(5),
+    #dongtai > .dongtai_item:nth-child(5) {
+        animation-delay: 0.24s;
+    }
+    #center_bar .zuiclasss > .center:nth-child(n + 6),
+    #guidangboxlist > .guidangboxlist:nth-child(n + 6),
+    #youlian > .youlian:nth-child(n + 6),
+    #dongtai > .dongtai_item:nth-child(n + 6) {
+        animation-delay: 0.3s;
+    }
+}
+
+/* ============================================================================
+   文章页进场：封面、标题、日期与标签固定呈现，正文段落自上而下依次淡入
+   原来整块 .zuiclass 走 page-enter（translateY 22px 从下往上浮），点进文章时
+   连封面都在往上蹿；现在封面和头部静止，只有正文一行行往下"填"出来。
+   ============================================================================ */
+@media (prefers-reduced-motion: no-preference) {
+    #center_bar .zuiclass {
+        animation: none;
+    }
+    @keyframes post-body-in {
+        from {
+            opacity: 0;
+            transform: translateY(-6px);
+        }
+    }
+    /* .neirong 的子元素顺序：1 = 标题 h2，2 = 日期/分类/标签行，正文从第 3 个起 */
+    #center_bar .neirong > :nth-child(n + 3) {
+        animation: post-body-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    #center_bar .neirong > :nth-child(3) { animation-delay: 0.04s; }
+    #center_bar .neirong > :nth-child(4) { animation-delay: 0.09s; }
+    #center_bar .neirong > :nth-child(5) { animation-delay: 0.14s; }
+    #center_bar .neirong > :nth-child(6) { animation-delay: 0.19s; }
+    #center_bar .neirong > :nth-child(7) { animation-delay: 0.24s; }
+    #center_bar .neirong > :nth-child(8) { animation-delay: 0.29s; }
+    #center_bar .neirong > :nth-child(9) { animation-delay: 0.34s; }
+    #center_bar .neirong > :nth-child(10) { animation-delay: 0.39s; }
+    #center_bar .neirong > :nth-child(11) { animation-delay: 0.44s; }
+    #center_bar .neirong > :nth-child(12) { animation-delay: 0.49s; }
+    #center_bar .neirong > :nth-child(13) { animation-delay: 0.54s; }
+    #center_bar .neirong > :nth-child(14) { animation-delay: 0.59s; }
+    #center_bar .neirong > :nth-child(15) { animation-delay: 0.64s; }
+    #center_bar .neirong > :nth-child(16) { animation-delay: 0.68s; }
+    #center_bar .neirong > :nth-child(17) { animation-delay: 0.72s; }
+    #center_bar .neirong > :nth-child(18) { animation-delay: 0.76s; }
+    #center_bar .neirong > :nth-child(19) { animation-delay: 0.8s; }
+    #center_bar .neirong > :nth-child(n + 20) { animation-delay: 0.84s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-home .reveal,
+    .page-home .home-hero .reveal {
+        animation: none;
+    }
+}
+
+/* ============================================================================
+   线框卡片（对齐首页 .skill-card 视觉）：1px 细描边 + 透明底 + 低对比光晕，
+   鼠标悬停时轻微上浮、边框染主色、光晕增强。
+   只作用于非首页（首页 body 带 page-home 类，不受影响）。
+   ============================================================================ */
+body:not(.page-home) {
+    --home-line: rgba(1, 64, 142, 0.32);
+    --home-soft: rgba(1, 64, 142, 0.05);
+    --home-glow: rgba(69, 132, 185, 0.30);
+}
+html[color-mode='dark'] body:not(.page-home) {
+    --home-line: rgba(255, 255, 255, 0.28);
+    --home-soft: rgba(143, 206, 255, 0.06);
+    --home-glow: rgba(87, 160, 220, 0.26);
+}
+
+/* --- 基础：所有卡片容器换成线框 -------------------------------------------- */
+body:not(.page-home) .center,
+body:not(.page-home) .zuiclass,
+body:not(.page-home) .guidangboxlist,
+body:not(.page-home) #youlian,
+body:not(.page-home) #dongtai,
+body:not(.page-home) #classify,
+body:not(.page-home) .left_bar_h,
+body:not(.page-home) .left_bar_c,
+body:not(.page-home) .left_bar_f,
+body:not(.page-home) .right_bar_h,
+body:not(.page-home) .right_bar_c {
+    background-color: transparent;
+    border: 1px solid var(--home-line);
+    border-radius: 0.625rem;
+    box-shadow: 0 0 24px -6px var(--home-glow);
+    transition:
+        border-color 0.3s,
+        background-color 0.3s,
+        box-shadow 0.35s,
+        transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* 这两个原规则带 !important 背景，需同样用 !important 压掉 */
+body:not(.page-home) #search,
+body:not(.page-home) .qqqq {
+    background-color: transparent !important;
+    border: 1px solid var(--home-line);
+    border-radius: 0.625rem;
+    box-shadow: 0 0 24px -6px var(--home-glow);
+    transition:
+        border-color 0.3s,
+        background-color 0.3s,
+        box-shadow 0.35s,
+        transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* --- 悬停：轻微上浮 + 边框染主色 + 光晕增强 --------------------------------- */
+body:not(.page-home) .center:hover,
+body:not(.page-home) .zuiclass:hover,
+body:not(.page-home) .guidangboxlist:hover,
+body:not(.page-home) #youlian:hover,
+body:not(.page-home) #dongtai:hover,
+body:not(.page-home) #classify:hover,
+body:not(.page-home) #search:hover,
+body:not(.page-home) .qqqq:hover,
+body:not(.page-home) .left_bar_h:hover,
+body:not(.page-home) .left_bar_c:hover,
+body:not(.page-home) .left_bar_f:hover,
+body:not(.page-home) .right_bar_h:hover,
+body:not(.page-home) .right_bar_c:hover {
+    transform: translateY(-3px);
+    border-color: var(--primary);
+    background-color: var(--home-soft);
+    box-shadow: 0 0 32px -6px var(--home-glow), 0 12px 26px rgba(1, 64, 142, 0.08);
+}
+html[color-mode='dark'] body:not(.page-home) .center:hover,
+html[color-mode='dark'] body:not(.page-home) .zuiclass:hover,
+html[color-mode='dark'] body:not(.page-home) .guidangboxlist:hover,
+html[color-mode='dark'] body:not(.page-home) #youlian:hover,
+html[color-mode='dark'] body:not(.page-home) #dongtai:hover,
+html[color-mode='dark'] body:not(.page-home) #classify:hover,
+html[color-mode='dark'] body:not(.page-home) #search:hover,
+html[color-mode='dark'] body:not(.page-home) .qqqq:hover,
+html[color-mode='dark'] body:not(.page-home) .left_bar_h:hover,
+html[color-mode='dark'] body:not(.page-home) .left_bar_c:hover,
+html[color-mode='dark'] body:not(.page-home) .left_bar_f:hover,
+html[color-mode='dark'] body:not(.page-home) .right_bar_h:hover,
+html[color-mode='dark'] body:not(.page-home) .right_bar_c:hover {
+    box-shadow: 0 0 32px -6px var(--home-glow), 0 12px 26px rgba(0, 0, 0, 0.35);
+}
+
+/* --- 悬停灰底改为与线框一致的低对比主色底（压掉 index.css 旧规则） --------- */
+body:not(.page-home) .guidangboxlist:hover {
+    background-color: var(--home-soft);
+}
+body:not(.page-home) .youlian:hover {
+    background-color: var(--home-soft);
+    border-radius: 0.46875rem;
+}
+
+/* --- 左上角径向柔光（同首页 skill-card，悬停时浮现） ------------------------ */
+body:not(.page-home) .center,
+body:not(.page-home) .guidangboxlist,
+body:not(.page-home) .zuiclass {
+    position: relative;
+    overflow: hidden;
+}
+body:not(.page-home) .center::after,
+body:not(.page-home) .guidangboxlist::after,
+body:not(.page-home) .zuiclass::after {
+    content: '';
+    position: absolute;
+    top: -40px;
+    left: -30px;
+    width: 190px;
+    height: 150px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--home-glow), transparent 70%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s;
+}
+body:not(.page-home) .center:hover::after,
+body:not(.page-home) .guidangboxlist:hover::after,
+body:not(.page-home) .zuiclass:hover::after {
+    opacity: 0.8;
+}
+
+/* --- 卡片内图片圆角与边框贴合 ---------------------------------------------- */
+body:not(.page-home) .center > img,
+body:not(.page-home) .zuiclass .zuiclassimg {
+    border-radius: 0.5rem;
+}
+
+/* --- 博客列表卡片：整卡可点（与归档卡一致） -------------------------------- */
+/* 标题链接的伪元素铺满整张卡；标签（.cardtag）和"继续阅读"抬到伪元素之上，
+   保住它们原本各自的跳转目标 */
+body:not(.page-home) .center {
+    cursor: pointer;
+}
+body:not(.page-home) .center h4 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+}
+body:not(.page-home) .center .cardtag,
+body:not(.page-home) .center .jixuyuedu {
+    position: relative;
+    z-index: 3;
+}
+
+/* --- 归档卡片：整卡可点 + 日期/标题整体上移 --------------------------------- */
+/* index.css 里 p 与 .gdtime 各带 margin-top:20px，两个 20px 叠加把标题压到
+   90px 卡片底边（标题 line-height 30px 会溢出去）；这里清零并改用 padding 定位 */
+body:not(.page-home) .guidangboxlist {
+    cursor: pointer;
+}
+body:not(.page-home) .guidangboxlist p {
+    margin-top: 0;
+}
+body:not(.page-home) .gdtime {
+    margin-top: 0;
+    padding-top: 18px;
+}
+body:not(.page-home) .gdtitle {
+    margin-top: 2px;
+}
+/* 标题链接的点击热区铺满整张卡片；伪元素相对 .guidangboxlist 定位 */
+body:not(.page-home) .gdtitle a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+}
+body:not(.page-home) .guidangboxlist img {
+    z-index: 1;
+}
+
+/* --- 搜索页无关键词时的空占位盒 --------------------------------------------- */
+/* search.asp 会输出 <div class="zuiclass"></div> 占位，盒子自身有底色、圆角、
+   阴影和 padding-bottom，空着就变成搜索框下面一条多余的胶囊，直接隐藏 */
+body:not(.page-home) .zuiclass:empty {
+    display: none;
+}
+
+/* --- 动态页发布框与时间线分隔线颜色跟线框一致 ------------------------------ */
+body:not(.page-home) #dongtai .dongtai_top {
+    border-bottom-color: var(--home-line);
+}
+
+/* --- 分页按钮同步线框化 ----------------------------------------------------- */
+body:not(.page-home) .bootstrap-iso .pagination li a {
+    background-color: transparent;
+    border: 1px solid var(--home-line);
+    box-shadow: none;
+    border-radius: 0.46875rem;
+}
+body:not(.page-home) .bootstrap-iso .pagination li a:hover {
+    border-color: var(--primary);
+    background-color: var(--home-soft);
+}
+
+/* --- 标签页：标签胶囊线框化（压过 cards.asp 输出的内联样式） -------------- */
+/* 外层 #tags 容器本身在 index.css 里是白底卡片（#center_bar #tags），必须用
+   同样带 #center_bar 的选择器才能在优先级上压过它（两个 ID） */
+body:not(.page-home) #center_bar #tags {
+    background-color: transparent;
+    border: 1px solid var(--home-line);
+    border-radius: 0.625rem;
+    box-shadow: 0 0 24px -6px var(--home-glow);
+    padding: 18px 20px;
+    height: auto;
+    transition:
+        border-color 0.3s,
+        background-color 0.3s,
+        box-shadow 0.35s,
+        transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+body:not(.page-home) #center_bar #tags:hover {
+    transform: translateY(-3px);
+    border-color: var(--primary);
+    background-color: var(--home-soft);
+    box-shadow: 0 0 32px -6px var(--home-glow), 0 12px 26px rgba(1, 64, 142, 0.08);
+}
+html[color-mode='dark'] body:not(.page-home) #center_bar #tags:hover {
+    box-shadow: 0 0 32px -6px var(--home-glow), 0 12px 26px rgba(0, 0, 0, 0.35);
+}
+
+/* --- 回到顶部按钮同步线框化 -------------------------------------------------- */
+body:not(.page-home) .backtop {
+    background-color: transparent;
+    border: 1px solid var(--home-line);
+    border-radius: 0.625rem;
+    box-shadow: 0 0 24px -6px var(--home-glow);
+    transition:
+        border-color 0.3s,
+        background-color 0.3s,
+        box-shadow 0.35s,
+        transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+body:not(.page-home) .backtop:hover {
+    border-color: var(--primary);
+    background-color: var(--home-soft);
+    transform: translateY(-3px);
+}
+
+body:not(.page-home) #tags {
+    text-align: center;
+}
+body:not(.page-home) #tags p {
+    display: inline-block !important;
+    height: auto;
+    line-height: 1;
+    padding: 0;
+    margin: 8px 0;
+    text-align: center;
+}
+body:not(.page-home) #tags p a {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 15px;
+    margin: 0 5px;
+    border: 1px solid var(--home-line);
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: 0 0 18px -8px var(--home-glow);
+    color: inherit;
+    font-size: inherit;
+    transition:
+        border-color 0.3s,
+        background-color 0.3s,
+        box-shadow 0.3s,
+        transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+        color 0.3s;
+}
+body:not(.page-home) #tags p a:hover {
+    transform: translateY(-3px);
+    border-color: var(--primary);
+    background-color: var(--home-soft);
+    box-shadow: 0 0 24px -6px var(--home-glow);
+    color: var(--primary);
+}
+
+/* --- 减少动效偏好：去掉上浮与光晕动画，仅保留颜色过渡 --------------------- */
+@media (prefers-reduced-motion: reduce) {
+    body:not(.page-home) .center,
+    body:not(.page-home) .zuiclass,
+    body:not(.page-home) .guidangboxlist,
+    body:not(.page-home) #youlian,
+    body:not(.page-home) #dongtai,
+    body:not(.page-home) #classify,
+    body:not(.page-home) #search,
+    body:not(.page-home) .qqqq,
+    body:not(.page-home) .left_bar_h,
+    body:not(.page-home) .left_bar_c,
+    body:not(.page-home) .left_bar_f,
+    body:not(.page-home) .right_bar_h,
+    body:not(.page-home) .right_bar_c {
+        transform: none;
+        transition: border-color 0.3s, background-color 0.3s;
+    }
+}
+
+/* ============================================================================
+   以下三块接管了原 head.asp 内联 JS 的职责（纯 CSS/无 JS 落地）
+   ============================================================================ */
+
+/* 1) 暗色模式页面背景：在 bg2.jpg 上叠一层极淡的 30px 网格线（原 applyTheme） */
+html[color-mode='dark'] body {
+    background:
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.026) 0 1px, transparent 1px 30px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.026) 0 1px, transparent 1px 30px),
+        var(--surface2);
+}
+
+/* 2) 锚点平滑滚动：backtop 的 <a href="#"> 及文章目录跳转由 CSS 接管 */
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}
+
+/* 3) 回到顶部按钮：滚动超过约 500px 才淡入（原 head.asp backtop JS）。
+   不支持滚动驱动动画的浏览器：按钮常显（display:block 兜底）。 */
+@keyframes backtop-in {
+    from {
+        opacity: 0;
+        visibility: hidden;
+    }
+    to {
+        opacity: 1;
+        visibility: visible;
+    }
+}
+@supports (animation-timeline: scroll()) {
+    .backtop {
+        animation: backtop-in linear both;
+        animation-timeline: scroll();
+        animation-range: 430px 500px;
+    }
 }
