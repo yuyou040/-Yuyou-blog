@@ -1107,3 +1107,15 @@ html[color-mode='dark'] .c-textarea:focus {
     .c-actions { text-align: left; }
     .c-submit { width: 100%; }
 }
+
+/* 主题切换的 1 秒颜色过渡：脚本给 <html> 加 .theme-fade，一秒后移除。
+   常驻全站 transition 会让滚动和 hover 变钝，所以只在切换那一刻挂上 */
+html.theme-fade,
+html.theme-fade body,
+html.theme-fade body *,
+html.theme-fade body *::before,
+html.theme-fade body *::after {
+    transition: background-color 1s ease, border-color 1s ease,
+        color 1s ease, box-shadow 1s ease, fill 1s ease,
+        outline-color 1s ease, text-decoration-color 1s ease !important;
+}
