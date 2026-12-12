@@ -26,14 +26,17 @@
 │   ├── links.asp        # 友链（config.ini [links.N]）
 │   ├── moments.asp      # 动态（朋友圈风格短动态流，数据来自 content/moments/）
 │   ├── notfound.asp     # 404 页
+│   ├── comment.asp      # 评论提交（POST 校验后 302 回文章页）
 │   └── inc/
 │       ├── common.asp   # 站点初始化（每请求一次）+ 公共助手（uiGet/URL/编码等）
 │       ├── data.asp     # 纯 VBScript 数据层（构建器与 ASP 运行时共用）
+│       ├── comments.asp # 评论读写（文件存储 / 转义 / 限频 / POST 解析）
 │       ├── site-cache.dat # 本地构建生成的完整数据缓存（不要手改）
 │       ├── cards.asp    # 渲染函数（卡片/分页/左右栏/标签云…）+ 过滤函数
 │       └── head/header/leftbar/rightbar/footer.asp  # 布局公共块
 ├── config.ini           # 站点配置（UTF-8 无 BOM）
 ├── web.config           # IIS 站点配置（默认文档 / 禁下载 / 禁目录浏览）
+├── comments/            # 评论数据（每篇文章一个 .txt，运行时自动创建，不进仓库）
 ├── content/posts/       # 文章源文件（front matter + HTML 正文，UTF-8 无 BOM）
 ├── content/moments/     # 动态源文件（front matter + 短文本正文，UTF-8 无 BOM）
 ├── css/ img/            # 静态资源
@@ -129,6 +132,20 @@ slug: my-new-post
 | `id` | 否 | 存档用；同日期文章按 id 降序 |
 
 正文图片（运行时自动处理）：`img/...`、`ueditor/...`、旧绝对路径 → 改写为当前页正确的相对路径；外链保持原样。
+
+## 评论存储（无数据库）
+
+文章页底部自带评论区，纯 ASP + 文件，不需要数据库、不需要后台、不需要 JavaScript：
+
+- **存储**：每篇文章一个 `comments/<文章文件名>.txt`（UTF-16LE）。字段以 `Chr(31)` 分隔、记录以 `Chr(30)` 分隔，所以正文里的逗号、竖线、引号、换行都不会破坏解析。
+- **提交**：原生表单 POST 到 `/comment.asp`，服务端校验后追加写入，再 302 回 `post.asp?f=<文件名>#comments`（PRG 模式，刷新页面不会重复提交）。
+- **校验**：昵称 1–24 字，正文 2–2000 字，网址可选（≤120 字且须以 `http://` / `https://` 开头）；另有隐藏蜜罐字段、3 秒–2 小时时间窗、同 IP 20 秒限频三道防刷。
+- **权限**：`comments` 目录必须对 IIS 应用池身份可写。`setup-iis.vbs` 会自动创建该目录并授予 `IIS_IUSRS` 修改权限；手工部署时执行：
+  ```text
+  icacls "F:\Yuyou-blog-static\public\comments" /grant "IIS_IUSRS:(OI)(CI)M"
+  ```
+- **备份 / 清理**：整个 `comments` 目录复制即完成备份；删掉某个 `.txt` 即清空该文章的评论。该目录已写入 `.gitignore`，评论不会进仓库。
+- **缓存**：评论是每次请求实时读文件的，不参与 `site-cache.dat`；但改 `config.ini` 里的评论文案（`cTitle`/`cName`…）之后仍需重建缓存。
 
 ## 新增动态
 

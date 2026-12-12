@@ -9,3 +9,6 @@ asp/inc/site-cache.dat
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# 评论正文（用户数据，不进仓库；目录由 ASP 自动创建）
+comments/

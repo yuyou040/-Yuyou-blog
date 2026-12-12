@@ -923,3 +923,185 @@ html[color-mode='dark'] body {
         animation-range: 430px 500px;
     }
 }
+
+/* ---------- 评论（文章页底部；原生 POST 表单，无脚本） ---------- */
+.comments {
+    width: 98%;
+    margin: 26px auto 0;
+    padding-top: 20px;
+    border-top: 1px solid rgba(0, 0, 0, 0.09);
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text);
+    transition: 0.4s;
+}
+html[color-mode='dark'] .comments {
+    border-top-color: rgba(255, 255, 255, 0.26);
+}
+
+.c-head {
+    margin: 0 0 14px;
+    padding-bottom: 9px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--heading);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.09);
+}
+html[color-mode='dark'] .c-head {
+    border-bottom-color: rgba(255, 255, 255, 0.26);
+}
+
+.c-list {
+    margin: 0 0 22px;
+    padding: 0;
+    list-style: none;
+}
+.c-item {
+    padding: 12px 0;
+    border-bottom: 1px dashed rgba(0, 0, 0, 0.1);
+}
+html[color-mode='dark'] .c-item {
+    border-bottom-color: rgba(255, 255, 255, 0.2);
+}
+.c-item:last-child {
+    border-bottom: 0;
+}
+
+.c-meta {
+    margin: 0 0 4px;
+    font-size: 12.5px;
+    line-height: 1.6;
+}
+.c-name {
+    font-weight: 600;
+    color: var(--heading);
+}
+.c-site {
+    margin-left: 6px;
+    font-size: 11.5px;
+    color: var(--primary);
+    text-decoration: none;
+}
+.c-site:hover {
+    text-decoration: underline;
+}
+.c-time {
+    margin-left: 8px;
+    font-size: 11.5px;
+    opacity: 0.65;
+}
+.c-body {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.85;
+    word-break: break-word;
+}
+
+.c-empty {
+    margin: 0 0 20px;
+    font-size: 13px;
+    opacity: 0.72;
+}
+
+.c-msg {
+    margin: 0 0 16px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: #c1543a;
+    background: rgba(193, 84, 58, 0.07);
+    border: 1px solid rgba(193, 84, 58, 0.34);
+    border-radius: 4px;
+}
+html[color-mode='dark'] .c-msg {
+    color: #f0a08c;
+    background: rgba(240, 160, 140, 0.09);
+    border-color: rgba(240, 160, 140, 0.3);
+}
+
+.c-form p {
+    margin: 0 0 10px;
+}
+.c-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.c-input,
+.c-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 11px;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid rgba(0, 0, 0, 0.18);
+    border-radius: 4px;
+    outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s;
+}
+html[color-mode='dark'] .c-input,
+html[color-mode='dark'] .c-textarea {
+    border-color: rgba(255, 255, 255, 0.3);
+}
+.c-row .c-input {
+    flex: 1 1 150px;
+    width: auto;
+}
+.c-textarea {
+    display: block;
+    resize: vertical;
+}
+.c-input:focus,
+.c-textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(1, 64, 142, 0.08);
+}
+html[color-mode='dark'] .c-input:focus,
+html[color-mode='dark'] .c-textarea:focus {
+    box-shadow: 0 0 0 3px rgba(143, 206, 255, 0.12);
+}
+.c-input::placeholder,
+.c-textarea::placeholder {
+    color: var(--text);
+    opacity: 0.5;
+}
+
+.c-actions {
+    margin: 12px 0 0 !important;
+    text-align: right;
+}
+.c-submit {
+    padding: 7px 22px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--primary);
+    background: transparent;
+    border: 1px solid var(--primary);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+.c-submit:hover {
+    color: var(--surface3);
+    background: var(--primary);
+}
+
+/* 蜜罐：视觉与读屏都不可见，仍留在 DOM 里供机器人填写 */
+.c-trap {
+    position: absolute;
+    left: -9999px;
+    top: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+@media screen and (max-width: 640px) {
+    .c-row .c-input { flex: 1 1 100%; }
+    .c-actions { text-align: left; }
+    .c-submit { width: 100%; }
+}

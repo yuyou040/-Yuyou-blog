@@ -1,5 +1,6 @@
 <!-- #include file="inc/common.asp" -->
 <!-- #include file="inc/cards.asp" -->
+<!-- #include file="inc/comments.asp" -->
 <%
 x_f = qGet("f", "")
 Set x_post = FindPostByFile(x_f)
@@ -83,6 +84,15 @@ Else
     x_pageTitle = uiGet("nfTitle")
     x_tocHtml = ""
 End If
+
+' --- comments ---------------------------------------------------------------
+x_cList = ""
+x_cCount = 0
+x_cErr = qGet("cerr", "")
+If InStr("|empty|len|fast|bot|full|", "|" & x_cErr & "|") = 0 Then x_cErr = ""
+If IsObject(x_post) And Not (x_post Is Nothing) Then
+    If Not C_BadSlug(x_f) Then x_cList = C_ListHtml(x_f, x_cCount)
+End If
 %>
 <!-- #include file="inc/head.asp" -->
 <!-- #include file="inc/header.asp" -->
@@ -95,6 +105,28 @@ End If
                         <h2><%= hEsc(D_Str(x_post.Item("title"))) %></h2>
                         <span class='spanneirong'><%= uiGet("dateLabel") %><%= hEsc(D_Str(x_post.Item("dateText"))) %> &nbsp; <%= uiGet("catLabel") %><a class="cardtag" href="<%= hEsc(catUrl(D_Str(x_post.Item("category")))) %>"><%= hEsc(D_Str(x_post.Item("category"))) %></a> &nbsp; <%= uiGet("tagLabel") %><%= TagLinksHtml(x_post) %></span>
                         <%= bodyAssets(x_body) %>
+                    </div>
+                    <div class="comments" id="comments">
+                        <h3 class="c-head"><%= uiFmt("cTitle", Array("{n}", CStr(x_cCount))) %></h3>
+                        <% If x_cErr <> "" Then %>
+                        <p class="c-msg"><%= hEsc(uiGet("cErr" & UCase(Left(x_cErr, 1)) & Mid(x_cErr, 2))) %></p>
+                        <% End If %>
+                        <% If x_cList = "" Then %>
+                        <p class="c-empty"><%= hEsc(uiGet("cEmpty")) %></p>
+                        <% Else %>
+                        <ul class="c-list"><%= x_cList %></ul>
+                        <% End If %>
+                        <form class="c-form" method="post" action="<%= hEsc(g_Pub) %>comment.asp">
+                            <input type="hidden" name="f" value="<%= hEsc(x_f) %>" />
+                            <input type="hidden" name="ts" value="<%= C_Unix() %>" />
+                            <p class="c-trap"><label>Leave this field empty<input type="text" name="hp" value="" tabindex="-1" autocomplete="off" /></label></p>
+                            <p class="c-row">
+                                <input class="c-input" type="text" name="nick" maxlength="<%= C_NICK_MAX %>" placeholder="<%= hEsc(uiGet("cName")) %>" required="required" autocomplete="nickname" />
+                                <input class="c-input" type="text" name="site" maxlength="<%= C_SITE_MAX %>" placeholder="<%= hEsc(uiGet("cSite")) %>" autocomplete="url" />
+                            </p>
+                            <p><textarea class="c-textarea" name="body" rows="5" maxlength="<%= C_BODY_MAX %>" placeholder="<%= hEsc(uiGet("cBody")) %>" required="required"></textarea></p>
+                            <p class="c-actions"><button class="c-submit" type="submit"><%= hEsc(uiGet("cSubmit")) %></button></p>
+                        </form>
                     </div>
                 </div>
             <% Else %>

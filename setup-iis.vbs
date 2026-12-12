@@ -83,7 +83,7 @@ If x_rc <> 0 Then
 End If
 
 ' --- 1) prebuild the data cache before changing the live site ---
-WScript.Echo "[1/4] Building data cache..."
+WScript.Echo "[1/5] Building data cache..."
 x_rc = x_wsh.Run(Q(x_cscript) & " //nologo " & Q(x_builder), 0, True)
 If x_rc <> 0 Then
     WScript.Echo "Cache build failed with exit code " & x_rc & "."
@@ -91,11 +91,21 @@ If x_rc <> 0 Then
 End If
 
 ' --- 2) classic ASP enable switch (IIS 7.5+ defaults to OFF) ---
-WScript.Echo "[2/4] Enabling Classic ASP..."
+WScript.Echo "[2/5] Enabling Classic ASP..."
 x_wsh.RegWrite "HKLM\SOFTWARE\Microsoft\InetStp\ASP\EnableASP", 1, "REG_DWORD"
 
-' --- 3) drop any existing site with the same name, then create ---
-WScript.Echo "[3/4] (Re)creating site " & x_siteName & "..."
+' --- 3) comments folder: ASP creates it on demand, but IIS needs write access ---
+WScript.Echo "[3/5] Preparing comments folder (flat-file comment store)..."
+x_comments = x_fso.BuildPath(x_webRoot, "comments")
+If Not x_fso.FolderExists(x_comments) Then x_fso.CreateFolder x_comments
+x_rc = x_wsh.Run("cmd /c icacls " & Q(x_comments) & " /grant " & Q("*S-1-5-32-568:(OI)(CI)M") & " >nul 2>&1", 0, True)
+If x_rc <> 0 Then
+    WScript.Echo "  Warning: could not grant IIS_IUSRS write access to comments (exit " & x_rc & ")."
+    WScript.Echo "  Posting comments will fail until the folder is writable by the app pool identity."
+End If
+
+' --- 4) drop any existing site with the same name, then create ---
+WScript.Echo "[4/5] (Re)creating site " & x_siteName & "..."
 x_rc = x_wsh.Run(Q(x_appcmd) & " delete site /name:" & Q(x_siteName), 0, True)
 If x_rc = 0 Then WScript.Echo "  Removed existing site " & x_siteName
 x_rc = x_wsh.Run(Q(x_appcmd) & " add site /name:" & Q(x_siteName) & " /path:" & Q(x_webRoot) & " /port:" & x_port, 0, True)
@@ -105,7 +115,7 @@ If x_rc <> 0 Then
 End If
 
 ' --- 4) recycle the app pool so the registry switch takes effect ---
-WScript.Echo "[4/4] Recycling DefaultAppPool..."
+WScript.Echo "[5/5] Recycling DefaultAppPool..."
 x_wsh.Run Q(x_appcmd) & " recycle app " & Q("DefaultAppPool"), 0, True
 
 WScript.Echo ""
