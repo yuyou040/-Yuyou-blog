@@ -26,16 +26,17 @@ The repository root is also the IIS site root. It contains the application, cont
 │   ├── links.asp         # Friend links from config.ini [links.N]
 │   ├── moments.asp       # Social-style moments feed
 │   ├── notfound.asp      # Informational 404 page
-│   ├── comment.asp       # Comment submission (POST, then 302 back to the post)
+│   ├── comment.asp       # Comment submission (POST, writes to the pending queue)
+│   ├── review.asp        # Moderation: passphrase login, approve / delete / reply
 │   └── inc/
 │       ├── common.asp    # Request initialization and shared helpers
 │       ├── data.asp      # VBScript data layer shared by builder and runtime
-│       ├── comments.asp  # Comment store: read/write, escaping, throttling, POST parse
+│       ├── comments.asp  # Comment store: pending queue, review, escaping, throttling
 │       ├── cards.asp     # Rendering helpers and filters
 │       └── head/header/leftbar/rightbar/footer.asp
 ├── config.ini            # Site configuration (UTF-8 without BOM)
 ├── web.config            # IIS default document, 404 page and access restrictions
-├── comments/             # Comment data: one .txt per post, created at runtime, git-ignored
+├── comments/             # Comment data: <post>.txt approved + pending/<post>.txt waiting, git-ignored
 ├── content/posts/        # Posts: front matter + HTML body
 ├── content/moments/      # Moments: front matter + plain-text body
 ├── css/ img/             # Static assets
@@ -141,19 +142,21 @@ slug: my-new-post
 
 At runtime, local body-image paths such as `img/...` and `ueditor/...` are rewritten to valid relative URLs. External image URLs are preserved.
 
-## Comments (no database)
+## Comments (no database, held for review)
 
-Every post page carries a comment section built on plain ASP + files: no database, no admin console, no JavaScript.
+Every post page carries a comment section built on plain ASP + files: no database, no JavaScript.
 
-- **Storage**: one `comments/<post-filename>.txt` per post (UTF-16LE). Fields are separated by `Chr(31)` and records by `Chr(30)`, so commas, pipes, quotes and line breaks inside a comment never break the parse.
-- **Submit**: a native form POSTs to `/comment.asp`; the server validates, appends the record, then 302s back to `post.asp?f=<filename>#comments` (PRG, so a refresh never resubmits).
-- **Validation**: nickname 1–24 chars, body 2–2000 chars, site optional (≤120 chars, must start with `http://` or `https://`). Three anti-spam layers: a hidden honeypot field, a 3-second to 2-hour submit window, and a 20-second per-IP throttle.
-- **Permissions**: `comments` must be writable by the IIS app-pool identity. `setup-iis.vbs` creates the folder and grants it automatically; for a manual deployment run:
+- **Two-step storage**: a new comment lands in `comments/pending/<post-filename>.txt`; only after it is approved does it move into `comments/<post-filename>.txt` and show up on the post. Both files are UTF-16LE, fields separated by `Chr(31)` and records by `Chr(30)`, so commas, pipes, quotes and line breaks inside a comment never break the parse.
+- **Fields**: `time · nickname · site · body · email`. Email sits last so records written before the field existed still render; it is only ever shown on the review page, never on a post.
+- **Submit**: a native form POSTs to `/comment.asp`; the server validates, appends to pending, then 302s back to `post.asp?f=<filename>&cok=1#comments` (PRG, so a refresh never resubmits) with a "waiting for review" notice.
+- **Review**: open `/asp/review.asp` and enter the passphrase from `config.ini` `[admin] reviewKey`. The session is a 7-day HttpOnly cookie. Each entry shows the body, time and email, with Approve / Delete / Reply — Reply is a `mailto:` link with the recipient and `Re: <post title>` prefilled and the original comment quoted.
+- **Validation**: nickname 1–24 chars, body 2–2000 chars, site optional (≤120 chars, must start with `http://` or `https://`), email optional (≤100 chars, needs `@` and `.`, never published). Three anti-spam layers: a hidden honeypot field, a 3-second to 2-hour submit window, and a 20-second per-IP throttle.
+- **Permissions**: `comments` (and the `pending` folder inside it) must be writable by the IIS app-pool identity. `setup-iis.vbs` creates the folder and grants it automatically; for a manual deployment run:
   ```text
   icacls "F:\Yuyou-blog-static\public\comments" /grant "IIS_IUSRS:(OI)(CI)M"
   ```
-- **Backup / reset**: copy the whole `comments` folder to back up; delete one `.txt` to clear that post's comments. The folder is git-ignored.
-- **Cache**: comments are read from disk on every request and are not part of `site-cache.dat`; editing the comment strings in `config.ini` still requires a cache rebuild.
+- **Backup / reset**: copy the whole `comments` folder to back up (approved and pending both live there); delete one `.txt` to clear that post's comments. The folder is git-ignored.
+- **Cache**: comments are read from disk on every request and are not part of `site-cache.dat`; editing the comment strings in `config.ini` still requires a cache rebuild. The `[admin]` section never enters the cache, so changing the passphrase needs no rebuild.
 
 ## Add a Moment
 

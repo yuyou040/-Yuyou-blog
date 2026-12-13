@@ -89,7 +89,8 @@ End If
 x_cList = ""
 x_cCount = 0
 x_cErr = qGet("cerr", "")
-If InStr("|empty|len|fast|bot|full|", "|" & x_cErr & "|") = 0 Then x_cErr = ""
+If InStr("|empty|len|fast|bot|full|mail|", "|" & x_cErr & "|") = 0 Then x_cErr = ""
+x_cOk = (qGet("cok", "") = "1")
 If IsObject(x_post) And Not (x_post Is Nothing) Then
     If Not C_BadSlug(x_f) Then x_cList = C_ListHtml(x_f, x_cCount)
 End If
@@ -111,6 +112,9 @@ End If
                         <% If x_cErr <> "" Then %>
                         <p class="c-msg"><%= hEsc(uiGet("cErr" & UCase(Left(x_cErr, 1)) & Mid(x_cErr, 2))) %></p>
                         <% End If %>
+                        <% If x_cOk Then %>
+                        <p class="c-ok"><%= hEsc(uiGet("cOk")) %></p>
+                        <% End If %>
                         <% If x_cList = "" Then %>
                         <p class="c-empty"><%= hEsc(uiGet("cEmpty")) %></p>
                         <% Else %>
@@ -123,6 +127,7 @@ End If
                             <p class="c-row">
                                 <input class="c-input" type="text" name="nick" maxlength="<%= C_NICK_MAX %>" placeholder="<%= hEsc(uiGet("cName")) %>" required="required" autocomplete="nickname" />
                                 <input class="c-input" type="text" name="site" maxlength="<%= C_SITE_MAX %>" placeholder="<%= hEsc(uiGet("cSite")) %>" autocomplete="url" />
+                                <input class="c-input" type="email" name="mail" maxlength="<%= C_MAIL_MAX %>" placeholder="<%= hEsc(uiGet("cMail")) %>" autocomplete="email" />
                             </p>
                             <p><textarea class="c-textarea" name="body" rows="5" maxlength="<%= C_BODY_MAX %>" placeholder="<%= hEsc(uiGet("cBody")) %>" required="required"></textarea></p>
                             <p class="c-actions"><button class="c-submit" type="submit"><%= hEsc(uiGet("cSubmit")) %></button></p>

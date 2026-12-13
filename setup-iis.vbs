@@ -98,6 +98,9 @@ x_wsh.RegWrite "HKLM\SOFTWARE\Microsoft\InetStp\ASP\EnableASP", 1, "REG_DWORD"
 WScript.Echo "[3/5] Preparing comments folder (flat-file comment store)..."
 x_comments = x_fso.BuildPath(x_webRoot, "comments")
 If Not x_fso.FolderExists(x_comments) Then x_fso.CreateFolder x_comments
+' pending holds comments that are waiting for review; the grant below is
+' inherited, so creating it here only makes the first post faster.
+If Not x_fso.FolderExists(x_fso.BuildPath(x_comments, "pending")) Then x_fso.CreateFolder x_fso.BuildPath(x_comments, "pending")
 x_rc = x_wsh.Run("cmd /c icacls " & Q(x_comments) & " /grant " & Q("*S-1-5-32-568:(OI)(CI)M") & " >nul 2>&1", 0, True)
 If x_rc <> 0 Then
     WScript.Echo "  Warning: could not grant IIS_IUSRS write access to comments (exit " & x_rc & ")."
