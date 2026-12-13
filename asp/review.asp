@@ -13,8 +13,8 @@
 ' hash of it, never the passphrase itself. Approve/delete are POST too, so a
 ' prefetched or bookmarked link cannot change anything.
 ' ============================================================================
-Dim x_key, x_tok, x_authed, x_act, x_f, x_i, x_given, x_err, x_list, x_total
-Dim x_cmode, x_done, x_method
+Dim x_key, x_tok, x_authed, x_act, x_f, x_i, x_t, x_p, x_given, x_err
+Dim x_list, x_total, x_pub, x_pubTotal, x_cmode, x_done, x_method, x_raw
 
 ' --- config.ini [section] key -----------------------------------------------
 Function R_Cfg(sect, key)
@@ -82,13 +82,18 @@ If Len(x_tok) > 0 Then
     If ("" & Request.Cookies("c_rev")) = x_tok Then x_authed = True
 End If
 
+' REQUEST_METHOD must be read before BinaryRead: afterwards IIS stops serving
+' the other Request collections for this request. The body is parsed by
+' C_PostRaw / C_PostVal, not Request.Form, or a Chinese reply would arrive
+' mangled.
 x_method = "" & Request.ServerVariables("REQUEST_METHOD")
 x_act = ""
 x_err = ""
 If x_method = "POST" Then
-    x_act = Trim("" & Request.Form("a"))
+    x_raw = C_PostRaw()
+    x_act = Trim(C_PostVal(x_raw, "a"))
     If x_act = "" Then
-        x_given = Trim("" & Request.Form("k"))
+        x_given = Trim(C_PostVal(x_raw, "k"))
         If Len(x_key) > 0 And x_given = x_key Then
             ' Hand-written Set-Cookie: the Response.Cookies collection URL-encodes
             ' both the name and the value (c_rev arrives as c%5Frev), which then
@@ -100,14 +105,22 @@ If x_method = "POST" Then
     ElseIf x_act = "logout" Then
         Response.AddHeader "Set-Cookie", "c_rev=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
         R_Go "review.asp"
-    ElseIf x_act = "ok" Or x_act = "del" Then
+    ElseIf x_act = "ok" Or x_act = "del" Or x_act = "reply" Then
         If Not x_authed Then R_Go "review.asp"
-        x_f = Trim("" & Request.Form("f"))
-        x_i = Trim("" & Request.Form("i"))
-        If C_PendingMove(x_f, x_i, (x_act = "ok")) Then
-            R_Go "review.asp?done=" & x_act
+        x_f = Trim(C_PostVal(x_raw, "f"))
+        x_i = Trim(C_PostVal(x_raw, "i"))
+        x_p = (Trim(C_PostVal(x_raw, "p")) = "1")
+        If x_act = "ok" Then
+            If C_PendingMove(x_f, x_i, True) Then R_Go "review.asp?done=ok" Else R_Go "review.asp?done=fail"
+        ElseIf x_act = "del" Then
+            If x_p Then
+                If C_PendingMove(x_f, x_i, False) Then R_Go "review.asp?done=del" Else R_Go "review.asp?done=fail"
+            Else
+                If C_DropRecord(x_f, x_i) Then R_Go "review.asp?done=del" Else R_Go "review.asp?done=fail"
+            End If
         Else
-            R_Go "review.asp?done=fail"
+            x_t = C_PostVal(x_raw, "t")
+            If C_SetReply(x_f, x_i, x_t, x_p) Then R_Go "review.asp?done=reply" Else R_Go "review.asp?done=fail"
         End If
     End If
 End If
@@ -115,11 +128,16 @@ End If
 x_cmode = LCase("" & Request.Cookies("cmode"))
 If x_cmode <> "dark" Then x_cmode = "light"
 x_done = Trim("" & Request.QueryString("done"))
-If InStr("|ok|del|fail|", "|" & x_done & "|") = 0 Then x_done = ""
+If InStr("|ok|del|reply|fail|", "|" & x_done & "|") = 0 Then x_done = ""
 
 x_list = ""
 x_total = 0
-If x_authed Then x_list = C_PendingListHtml(x_total)
+x_pub = ""
+x_pubTotal = 0
+If x_authed Then
+    x_list = C_ReviewListHtml(C_PendingDir(), True, x_total)
+    x_pub = C_ReviewListHtml(C_Dir(), False, x_pubTotal)
+End If
 %>
 <!DOCTYPE html>
 <html lang="zh-CN" color-mode="<%= x_cmode %>">
@@ -136,7 +154,6 @@ If x_authed Then x_list = C_PendingListHtml(x_total)
     <div class="rv-head">
         <h1><%= hEsc(uiGet("rvTitle")) %></h1>
         <% If x_authed Then %>
-        <span class="rv-count"><%= uiFmt("rvCount", Array("{n}", CStr(x_total))) %></span>
         <form method="post" action="review.asp" class="rv-logout"><input type="hidden" name="a" value="logout" /><button type="submit" class="rv-btn rv-plain"><%= hEsc(uiGet("rvLogout")) %></button></form>
         <% End If %>
     </div>
@@ -149,14 +166,21 @@ If x_authed Then x_list = C_PendingListHtml(x_total)
         <% If x_err <> "" Then %><p class="rv-warn"><%= hEsc(uiGet("rvWrong")) %></p><% End If %>
     </form>
     <% Else %>
-    <% If x_done = "ok" Then %><p class="rv-flash rv-flash-ok">已通过</p><% End If %>
-    <% If x_done = "del" Then %><p class="rv-flash rv-flash-ok">已删除</p><% End If %>
-    <% If x_done = "fail" Then %><p class="rv-flash rv-flash-bad">操作失败，请检查 comments 目录的写入权限</p><% End If %>
+    <% If x_done = "ok" Then %><p class="rv-flash rv-flash-ok"><%= hEsc(uiGet("rvDoneOk")) %></p><% End If %>
+    <% If x_done = "del" Then %><p class="rv-flash rv-flash-ok"><%= hEsc(uiGet("rvDoneDel")) %></p><% End If %>
+    <% If x_done = "reply" Then %><p class="rv-flash rv-flash-ok"><%= hEsc(uiGet("rvDoneReply")) %></p><% End If %>
+    <% If x_done = "fail" Then %><p class="rv-flash rv-flash-bad"><%= hEsc(uiGet("rvDoneFail")) %></p><% End If %>
 
+    <h2 class="rv-sect"><%= uiFmt("rvSectPending", Array("{n}", CStr(x_total))) %></h2>
     <% If x_list = "" Then %>
     <p class="rv-none"><%= hEsc(uiGet("rvNone")) %></p>
     <% Else %>
     <%= x_list %>
+    <% End If %>
+
+    <% If x_pubTotal > 0 Then %>
+    <h2 class="rv-sect"><%= uiFmt("rvSectPub", Array("{n}", CStr(x_pubTotal))) %></h2>
+    <%= x_pub %>
     <% End If %>
 
     <p class="rv-note"><%= hEsc(uiGet("rvNote")) %></p>

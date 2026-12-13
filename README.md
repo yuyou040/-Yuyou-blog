@@ -27,7 +27,7 @@ The repository root is also the IIS site root. It contains the application, cont
 │   ├── moments.asp       # Social-style moments feed
 │   ├── notfound.asp      # Informational 404 page
 │   ├── comment.asp       # Comment submission (POST, writes to the pending queue)
-│   ├── review.asp        # Moderation: passphrase login, approve / delete / reply
+│   ├── review.asp        # Moderation: passphrase login, approve / delete / reply / public reply
 │   └── inc/
 │       ├── common.asp    # Request initialization and shared helpers
 │       ├── data.asp      # VBScript data layer shared by builder and runtime
@@ -147,9 +147,10 @@ At runtime, local body-image paths such as `img/...` and `ueditor/...` are rewri
 Every post page carries a comment section built on plain ASP + files: no database, no JavaScript.
 
 - **Two-step storage**: a new comment lands in `comments/pending/<post-filename>.txt`; only after it is approved does it move into `comments/<post-filename>.txt` and show up on the post. Both files are UTF-16LE, fields separated by `Chr(31)` and records by `Chr(30)`, so commas, pipes, quotes and line breaks inside a comment never break the parse.
-- **Fields**: `time · nickname · site · body · email`. Email sits last so records written before the field existed still render; it is only ever shown on the review page, never on a post.
+- **Fields**: `time · nickname · site · body · email · reply time · reply body`. New fields are always appended at the end, so records written by earlier versions still render; email is only ever shown on the review page, never on a post.
 - **Submit**: a native form POSTs to `/comment.asp`; the server validates, appends to pending, then 302s back to `post.asp?f=<filename>&cok=1#comments` (PRG, so a refresh never resubmits) with a "waiting for review" notice.
-- **Review**: open `/asp/review.asp` and enter the passphrase from `config.ini` `[admin] reviewKey`. The session is a 7-day HttpOnly cookie. Each entry shows the body, time and email, with Approve / Delete / Reply — Reply is a `mailto:` link with the recipient and `Re: <post title>` prefilled and the original comment quoted.
+- **Review**: open `/asp/review.asp` and enter the passphrase from `config.ini` `[admin] reviewKey`. The session is a 7-day HttpOnly cookie. The page is split into Pending and Published; only pending entries can be approved. Both can be deleted, and Reply opens a `mailto:` link with the recipient and `Re: <post title>` prefilled and the original comment quoted.
+- **Public reply**: every entry has a collapsed "public reply" box. What you save there goes into the same record and renders right under that comment for every visitor (left rule + an "author" label); you can write it while the comment is still pending and it appears together with the approval. Save it empty to remove the reply.
 - **Validation**: nickname 1–24 chars, body 2–2000 chars, site optional (≤120 chars, must start with `http://` or `https://`), email optional (≤100 chars, needs `@` and `.`, never published). Three anti-spam layers: a hidden honeypot field, a 3-second to 2-hour submit window, and a 20-second per-IP throttle.
 - **Permissions**: `comments` (and the `pending` folder inside it) must be writable by the IIS app-pool identity. `setup-iis.vbs` creates the folder and grants it automatically; for a manual deployment run:
   ```text

@@ -18,7 +18,7 @@
 ' ============================================================================
 
 Dim C_US, C_RS
-Dim C_NICK_MAX, C_SITE_MAX, C_BODY_MIN, C_BODY_MAX, C_GAP_SEC, C_MAIL_MAX
+Dim C_NICK_MAX, C_SITE_MAX, C_BODY_MIN, C_BODY_MAX, C_GAP_SEC, C_MAIL_MAX, C_REPLY_MAX
 
 C_US = Chr(31)
 C_RS = Chr(30)
@@ -28,6 +28,7 @@ C_BODY_MIN = 2
 C_BODY_MAX = 2000
 C_GAP_SEC = 20
 C_MAIL_MAX = 100
+C_REPLY_MAX = 1000
 
 Function C_Dir()
     C_Dir = g_Root & "comments\"
@@ -183,7 +184,7 @@ End Function
 
 ' Render every comment of one post, newest first. outCount receives the total.
 Function C_ListHtml(slug, outCount)
-    Dim fso, p, f, raw, recs, fields, i, n, html, bodyHtml, siteHtml, siteUrl
+    Dim fso, p, f, raw, recs, fields, i, n, html, bodyHtml, siteHtml, siteUrl, replyHtml
     outCount = 0
     C_ListHtml = ""
     If C_BadSlug(slug) Then Exit Function
@@ -213,13 +214,21 @@ Function C_ListHtml(slug, outCount)
                 bodyHtml = hEsc(fields(3))
                 bodyHtml = Replace(bodyHtml, vbCrLf, "<br />")
                 bodyHtml = Replace(bodyHtml, vbLf, "<br />")
+                ' A reply written from the review page is two extra fields:
+                ' index 5 is its timestamp, index 6 its text.
+                replyHtml = ""
+                If UBound(fields) >= 6 Then
+                    If Len(Trim(fields(6))) > 0 Then
+                        replyHtml = "<div class=""c-reply""><p class=""c-reply-meta""><span class=""c-reply-name"">" & hEsc(uiGet("cReplyBy")) & "</span> <span class=""c-time"">" & hEsc(fields(5)) & "</span></p><p class=""c-reply-body"">" & Replace(Replace(hEsc(fields(6)), vbCrLf, "<br />"), vbLf, "<br />") & "</p></div>"
+                    End If
+                End If
                 siteUrl = C_SafeUrl(fields(2))
                 If Len(siteUrl) > 0 Then
                     siteHtml = " <a class=""c-site"" href=""" & hEsc(siteUrl) & """ rel=""nofollow noopener"" target=""_blank"">" & hEsc(Mid(siteUrl, InStr(4, siteUrl, "//") + 2)) & "</a>"
                 Else
                     siteHtml = ""
                 End If
-                html = "<li class=""c-item""><p class=""c-meta""><span class=""c-name"">" & hEsc(fields(1)) & "</span>" & siteHtml & " <span class=""c-time"">" & hEsc(fields(0)) & "</span></p><p class=""c-body"">" & bodyHtml & "</p></li>" & html
+                html = "<li class=""c-item""><p class=""c-meta""><span class=""c-name"">" & hEsc(fields(1)) & "</span>" & siteHtml & " <span class=""c-time"">" & hEsc(fields(0)) & "</span></p><p class=""c-body"">" & bodyHtml & "</p>" & replyHtml & "</li>" & html
             End If
         End If
     Next
@@ -339,19 +348,22 @@ Function C_PendingMove(slug, idx, doApprove)
     C_PendingMove = C_WriteRecs(C_PendingPath(slug), rest)
 End Function
 
-' Build the review page list. outTotal receives the number of waiting comments.
-Function C_PendingListHtml(outTotal)
+' Build one review section. folderPath is comments\ or comments\pending\;
+' isPending adds the approve button, and the return value is inserted as-is.
+Function C_ReviewListHtml(folderPath, isPending, outTotal)
     Dim fso, folder, fileObj, slug, recs, i, fields, title, nick, mail, body, ts
     Dim groupHtml, itemHtml, html, total, mailHref, bodyHtml, siteUrl, post
+    Dim rTs, rBody, rHtml, replyBox, pendingFlag
     outTotal = 0
-    C_PendingListHtml = ""
+    C_ReviewListHtml = ""
+    If isPending Then pendingFlag = "1" Else pendingFlag = "0"
     Set fso = CreateObject("Scripting.FileSystemObject")
-    If Not fso.FolderExists(C_PendingDir()) Then Exit Function
-    Set folder = fso.GetFolder(C_PendingDir())
+    If Not fso.FolderExists(folderPath) Then Exit Function
+    Set folder = fso.GetFolder(folderPath)
     html = ""
     total = 0
     For Each fileObj In folder.Files
-        If LCase(Right(fileObj.Name, 4)) = ".txt" Then
+        If LCase(Right(fileObj.Name, 4)) = ".txt" And Left(fileObj.Name, 1) <> "_" Then
             slug = Left(fileObj.Name, Len(fileObj.Name) - 4)
             If Not C_BadSlug(slug) Then
                 recs = C_ReadRecs(fileObj.Path)
@@ -384,7 +396,7 @@ Function C_PendingListHtml(outTotal)
                                 itemHtml = "<li class=""rv-item"">"
                                 itemHtml = itemHtml & "<p class=""rv-meta""><span class=""rv-name"">" & hEsc(nick) & "</span>"
                                 If Len(siteUrl) > 0 Then
-                                    itemHtml = itemHtml & " <a class=""rv-site"" href=""" & hEsc(siteUrl) & """ rel=""nofollow noopener"" target=""_blank"">网站</a>"
+                                    itemHtml = itemHtml & " <a class=""rv-site"" href=""" & hEsc(siteUrl) & """ rel=""nofollow noopener"" target=""_blank"">" & hEsc(uiGet("rvSite")) & "</a>"
                                 End If
                                 itemHtml = itemHtml & " <span class=""rv-time"">" & hEsc(ts) & "</span> "
                                 If Len(mail) > 0 Then
@@ -394,13 +406,39 @@ Function C_PendingListHtml(outTotal)
                                 End If
                                 itemHtml = itemHtml & "</p>"
                                 itemHtml = itemHtml & "<p class=""rv-text"">" & bodyHtml & "</p>"
+
+                                ' existing public reply, if any
+                                rTs = ""
+                                rBody = ""
+                                If UBound(fields) >= 6 Then
+                                    rTs = hEsc(fields(5))
+                                    rBody = fields(6)
+                                End If
+                                rHtml = ""
+                                If Len(Trim(rBody)) > 0 Then
+                                    rHtml = "<div class=""rv-replied""><p class=""rv-replied-meta"">" & hEsc(uiGet("cReplyBy")) & " <span class=""rv-time"">" & rTs & "</span></p><p class=""rv-replied-text"">" & Replace(Replace(hEsc(rBody), vbCrLf, "<br />"), vbLf, "<br />") & "</p></div>"
+                                End If
+                                itemHtml = itemHtml & rHtml
+
+                                ' approve only makes sense while the record is pending
+                                approveBtn = ""
+                                If isPending Then
+                                    approveBtn = "<form method=""post"" action=""review.asp""><input type=""hidden"" name=""a"" value=""ok"" /><input type=""hidden"" name=""f"" value=""" & hEsc(slug) & """ /><input type=""hidden"" name=""i"" value=""" & i & """ /><button type=""submit"" class=""rv-btn rv-ok"">" & hEsc(uiGet("rvApprove")) & "</button></form>"
+                                End If
                                 itemHtml = itemHtml & "<div class=""rv-ops"">"
-                                itemHtml = itemHtml & "<form method=""post"" action=""review.asp""><input type=""hidden"" name=""a"" value=""ok"" /><input type=""hidden"" name=""f"" value=""" & hEsc(slug) & """ /><input type=""hidden"" name=""i"" value=""" & i & """ /><button type=""submit"" class=""rv-btn rv-ok"">" & hEsc(uiGet("rvApprove")) & "</button></form>"
+                                itemHtml = itemHtml & approveBtn
                                 itemHtml = itemHtml & "<form method=""post"" action=""review.asp""><input type=""hidden"" name=""a"" value=""del"" /><input type=""hidden"" name=""f"" value=""" & hEsc(slug) & """ /><input type=""hidden"" name=""i"" value=""" & i & """ /><button type=""submit"" class=""rv-btn rv-del"">" & hEsc(uiGet("rvDelete")) & "</button></form>"
                                 If Len(mailHref) > 0 Then
                                     itemHtml = itemHtml & "<a class=""rv-btn rv-reply"" href=""" & mailHref & """>" & hEsc(uiGet("rvReply")) & "</a>"
                                 End If
-                                itemHtml = itemHtml & "</div></li>"
+                                itemHtml = itemHtml & "</div>"
+
+                                ' public reply form, folded away by default
+                                replyBox = "<details class=""rv-replybox""><summary>" & hEsc(uiGet("rvReplyPublic")) & "</summary>"
+                                replyBox = replyBox & "<form method=""post"" action=""review.asp""><input type=""hidden"" name=""a"" value=""reply"" /><input type=""hidden"" name=""f"" value=""" & hEsc(slug) & """ /><input type=""hidden"" name=""i"" value=""" & i & """ /><input type=""hidden"" name=""p"" value=""" & pendingFlag & """ />"
+                                replyBox = replyBox & "<textarea class=""rv-textarea"" name=""t"" rows=""3"" placeholder=""" & hEsc(uiGet("rvReplyPh")) & """>" & hEsc(rBody) & "</textarea>"
+                                replyBox = replyBox & "<p class=""rv-reply-save""><button type=""submit"" class=""rv-btn rv-ok"">" & hEsc(uiGet("rvReplySave")) & "</button></p></form></details>"
+                                itemHtml = itemHtml & replyBox & "</li>"
                                 groupHtml = groupHtml & itemHtml
                                 total = total + 1
                             End If
@@ -414,7 +452,69 @@ Function C_PendingListHtml(outTotal)
         End If
     Next
     outTotal = total
-    C_PendingListHtml = html
+    C_ReviewListHtml = html
+End Function
+
+' Write (or clear) the public reply of record idx. Empty text removes it.
+Function C_SetReply(slug, idx, text, isPending)
+    Dim recs, fields, f2, i, path, stamp, fso
+    C_SetReply = False
+    If C_BadSlug(slug) Then Exit Function
+    If Not IsNumeric(idx) Then Exit Function
+    idx = CLng(idx)
+    If isPending Then
+        path = C_PendingPath(slug)
+    Else
+        path = C_Path(slug)
+    End If
+    If idx < 0 Then Exit Function
+    recs = C_ReadRecs(path)
+    If Not IsArray(recs) Then Exit Function
+    If UBound(recs) < 0 Then Exit Function
+    If idx > UBound(recs) Then Exit Function
+
+    text = Trim(C_Clean(text))
+    If Len(text) > C_REPLY_MAX Then text = Left(text, C_REPLY_MAX)
+    stamp = ""
+    If Len(text) > 0 Then stamp = C_Stamp()
+
+    fields = Split(recs(idx), C_US)
+    ReDim f2(6)
+    For i = 0 To 6
+        f2(i) = ""
+        If i <= UBound(fields) Then f2(i) = fields(i)
+    Next
+    f2(5) = stamp
+    f2(6) = text
+    recs(idx) = Join(f2, C_US)
+    C_SetReply = C_WriteRecs(path, recs)
+End Function
+
+' Remove record idx from the published file. Deleting the last one removes the
+' file itself, which is the same state a never-commented post is in.
+Function C_DropRecord(slug, idx)
+    Dim recs, rest, i, k
+    C_DropRecord = False
+    If C_BadSlug(slug) Then Exit Function
+    If Not IsNumeric(idx) Then Exit Function
+    idx = CLng(idx)
+    recs = C_ReadRecs(C_Path(slug))
+    If Not IsArray(recs) Then Exit Function
+    If UBound(recs) < 0 Then Exit Function
+    If idx < 0 Or idx > UBound(recs) Then Exit Function
+    If UBound(recs) = 0 Then
+        C_DropRecord = C_WriteRecs(C_Path(slug), Array())
+        Exit Function
+    End If
+    ReDim rest(UBound(recs) - 1)
+    k = 0
+    For i = 0 To UBound(recs)
+        If i <> idx Then
+            rest(k) = recs(i)
+            k = k + 1
+        End If
+    Next
+    C_DropRecord = C_WriteRecs(C_Path(slug), rest)
 End Function
 
 ' Per-IP throttle: comments/_rate.txt keeps the last submission only.
