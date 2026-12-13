@@ -9,8 +9,10 @@
 ' part of site-cache.dat (D_CacheSerialize only carries site/footer/ui/links),
 ' so it is read straight from config.ini on each request.
 '
-' Auth: a POST of the passphrase sets a 7-day HttpOnly cookie holding a short
-' hash of it, never the passphrase itself. Approve/delete are POST too, so a
+' Auth: a POST of the passphrase mints a random session id kept in
+' comments/_rev.txt; the cookie only carries that id (7 days, HttpOnly,
+' SameSite=Strict, Secure over HTTPS). Five wrong attempts from one address
+' trigger a 10-minute cool-down. Approve/delete/reply are POST too, so a
 ' prefetched or bookmarked link cannot change anything.
 ' ============================================================================
 Dim x_key, x_tok, x_authed, x_act, x_f, x_i, x_t, x_p, x_given, x_err
@@ -57,16 +59,195 @@ Function R_Cfg(sect, key)
     Next
 End Function
 
-' Short non-reversible digest of the passphrase, used as the cookie value.
-Function R_Token(s)
-    Dim i, h, c
-    h = 7
-    For i = 1 To Len(s)
-        c = Asc(Mid(s, i, 1))
-        h = (h * 31 + c) Mod 1000003
-    Next
-    R_Token = CStr(h) & "-" & CStr(Len(s))
+' --- review session ---------------------------------------------------------
+' The cookie used to hold R_Token(passphrase), a short polynomial hash whose
+' whole space is roughly 10^6 x length: it could be found by iterating the
+' cookie instead of guessing the passphrase. A login now mints a random GUID,
+' stored server-side with an expiry, and the cookie carries only that GUID.
+' Logout and expiry revoke it.
+Const R_SESS_TTL = 604800   ' 7 days, in seconds
+Const R_FAIL_MAX = 5        ' wrong passphrase attempts before a cool-down
+Const R_FAIL_WIN = 600      ' cool-down length, in seconds
+
+Function R_SessPath()
+    R_SessPath = g_Root & "comments\_rev.txt"
 End Function
+
+Function R_FailPath()
+    R_FailPath = g_Root & "comments\_revfail.txt"
+End Function
+
+' Small ASCII files, so a plain text read/write is enough. Missing file -> "".
+Function R_ReadText(path)
+    Dim fso, f, s
+    R_ReadText = ""
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    If Not fso.FileExists(path) Then Exit Function
+    On Error Resume Next
+    Set f = fso.OpenTextFile(path, 1, False, 0)
+    If Err.Number = 0 Then
+        s = f.ReadAll
+        f.Close
+    End If
+    If Err.Number <> 0 Then Err.Clear
+    On Error GoTo 0
+    R_ReadText = D_Str(s)
+End Function
+
+Function R_WriteText(path, text)
+    Dim fso, f
+    R_WriteText = False
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    On Error Resume Next
+    Set f = fso.CreateTextFile(path, True, False)
+    If Err.Number = 0 Then
+        f.Write text
+        f.Close
+        If Err.Number = 0 Then R_WriteText = True
+    End If
+    If Err.Number <> 0 Then Err.Clear
+    On Error GoTo 0
+End Function
+
+' A random session id. Scriptlet.TypeLib hands out a real GUID; when the
+' component is unavailable the fallback still mixes 40 pseudo-random picks with
+' the clock, which is far above the old ~10^6 space.
+' Note: Guid comes back as "{....}" with a trailing NUL, so only [a-z0-9] is
+' kept - that also makes the value safe to drop into a cookie verbatim.
+Function R_NewToken()
+    Dim tl, raw, s, i, c, pool
+    raw = ""
+    On Error Resume Next
+    Set tl = Server.CreateObject("Scriptlet.TypeLib")
+    raw = LCase("" & tl.Guid)
+    Set tl = Nothing
+    If Err.Number <> 0 Then
+        Err.Clear
+        raw = ""
+    End If
+    On Error GoTo 0
+    s = ""
+    For i = 1 To Len(raw)
+        c = Mid(raw, i, 1)
+        If (c >= "a" And c <= "z") Or (c >= "0" And c <= "9") Then s = s & c
+    Next
+    ' Guid is 32 hex digits wrapped in "{...}"; everything past the closing brace
+    ' is NUL padding plus stray bytes, so keep the first 32 alphanumerics only.
+    If Len(s) > 32 Then s = Left(s, 32)
+    If Len(s) < 20 Then
+        Randomize
+        pool = "abcdefghijklmnopqrstuvwxyz0123456789"
+        s = ""
+        For i = 1 To 40
+            s = s & Mid(pool, Int(Rnd() * 36) + 1, 1)
+        Next
+        s = s & CStr(CLng(Timer * 1000))
+    End If
+    R_NewToken = s
+End Function
+
+' Rewrite the session file: keep unexpired rows, drop dropTok, append tok when
+' tok is not empty. Expired rows disappear here, so the file stays small.
+Sub R_SessWrite(tok, expUnix, dropTok)
+    Dim raw, lines, i, parts, out
+    Application.Lock
+    out = ""
+    raw = R_ReadText(R_SessPath())
+    If Len(raw) > 0 Then
+        lines = Split(Replace(raw, vbCrLf, vbLf), vbLf)
+        For i = 0 To UBound(lines)
+            parts = Split(Trim(lines(i)), "|")
+            If UBound(parts) >= 1 Then
+                If IsNumeric(parts(1)) Then
+                    If CLng(parts(1)) > C_Unix() Then
+                        If Len(dropTok) = 0 Then
+                            out = out & parts(0) & "|" & parts(1) & vbLf
+                        ElseIf parts(0) <> dropTok Then
+                            out = out & parts(0) & "|" & parts(1) & vbLf
+                        End If
+                    End If
+                End If
+            End If
+        Next
+    End If
+    If Len(tok) > 0 Then out = out & tok & "|" & expUnix & vbLf
+    R_WriteText R_SessPath(), out
+    Application.Unlock
+End Sub
+
+Function R_SessionValid(tok)
+    Dim raw, lines, i, parts
+    R_SessionValid = False
+    If Len(tok) < 16 Then Exit Function
+    raw = R_ReadText(R_SessPath())
+    If Len(raw) = 0 Then Exit Function
+    lines = Split(Replace(raw, vbCrLf, vbLf), vbLf)
+    For i = 0 To UBound(lines)
+        parts = Split(Trim(lines(i)), "|")
+        If UBound(parts) >= 1 Then
+            If parts(0) = tok And IsNumeric(parts(1)) Then
+                If CLng(parts(1)) > C_Unix() Then
+                    R_SessionValid = True
+                    Exit Function
+                End If
+            End If
+        End If
+    Next
+End Function
+
+' Wrong-passphrase counter for one IP: "ip|count|firstUnix".
+Function R_FailBlocked(ip)
+    Dim parts
+    R_FailBlocked = False
+    If Len(ip) = 0 Then Exit Function
+    parts = Split(R_ReadText(R_FailPath()), "|")
+    If UBound(parts) < 2 Then Exit Function
+    If parts(0) <> ip Then Exit Function
+    If Not IsNumeric(parts(1)) Or Not IsNumeric(parts(2)) Then Exit Function
+    If C_Unix() - CLng(parts(2)) > R_FAIL_WIN Then Exit Function
+    If CLng(parts(1)) >= R_FAIL_MAX Then R_FailBlocked = True
+End Function
+
+Sub R_FailTouch(ip, reset)
+    Dim parts, cnt, first, nowU
+    If Len(ip) = 0 Then Exit Sub
+    nowU = C_Unix()
+    Application.Lock
+    If reset Then
+        R_WriteText R_FailPath(), ""
+        Application.Unlock
+        Exit Sub
+    End If
+    cnt = 1
+    first = nowU
+    parts = Split(R_ReadText(R_FailPath()), "|")
+    If UBound(parts) >= 2 Then
+        If parts(0) = ip And IsNumeric(parts(1)) And IsNumeric(parts(2)) Then
+            If nowU - CLng(parts(2)) <= R_FAIL_WIN Then
+                cnt = CLng(parts(1)) + 1
+                first = CLng(parts(2))
+            End If
+        End If
+    End If
+    R_WriteText R_FailPath(), ip & "|" & cnt & "|" & first
+    Application.Unlock
+End Sub
+
+' Secure is added only over HTTPS: a Secure cookie is dropped by the browser on
+' plain http, which would break the local http://localhost:8080 login.
+Sub R_SetCookie(tok)
+    Dim sec
+    sec = ""
+    If LCase("" & Request.ServerVariables("HTTPS")) = "on" Then sec = "; Secure"
+    Response.AddHeader "Set-Cookie", "c_rev=" & tok & "; Path=/; Max-Age=" & R_SESS_TTL & "; HttpOnly; SameSite=Strict" & sec
+End Sub
+
+Sub R_ClearCookie()
+    Dim sec
+    sec = ""
+    If LCase("" & Request.ServerVariables("HTTPS")) = "on" Then sec = "; Secure"
+    Response.AddHeader "Set-Cookie", "c_rev=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" & sec
+End Sub
 
 Sub R_Go(target)
     Response.Status = "302 Found"
@@ -75,12 +256,10 @@ Sub R_Go(target)
 End Sub
 
 x_key = R_Cfg("admin", "reviewKey")
-x_tok = ""
-If Len(x_key) > 0 Then x_tok = R_Token(x_key)
+x_ip = "" & Request.ServerVariables("REMOTE_ADDR")
+x_tok = Trim("" & Request.Cookies("c_rev"))
 x_authed = False
-If Len(x_tok) > 0 Then
-    If ("" & Request.Cookies("c_rev")) = x_tok Then x_authed = True
-End If
+If Len(x_tok) > 0 Then x_authed = R_SessionValid(x_tok)
 
 ' REQUEST_METHOD must be read before BinaryRead: afterwards IIS stops serving
 ' the other Request collections for this request. The body is parsed by
@@ -94,16 +273,21 @@ If x_method = "POST" Then
     x_act = Trim(C_PostVal(x_raw, "a"))
     If x_act = "" Then
         x_given = Trim(C_PostVal(x_raw, "k"))
-        If Len(x_key) > 0 And x_given = x_key Then
-            ' Hand-written Set-Cookie: the Response.Cookies collection URL-encodes
-            ' both the name and the value (c_rev arrives as c%5Frev), which then
-            ' cannot be read back by Request.Cookies("c_rev").
-            Response.AddHeader "Set-Cookie", "c_rev=" & x_tok & "; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax"
+        If R_FailBlocked(x_ip) Then
+            x_err = "lock"
+        ElseIf Len(x_key) > 0 And StrComp(x_given, x_key, vbBinaryCompare) = 0 Then
+            x_tok = R_NewToken()
+            R_SessWrite x_tok, C_Unix() + R_SESS_TTL, ""
+            R_FailTouch x_ip, True
+            R_SetCookie x_tok
             R_Go "review.asp"
+        Else
+            R_FailTouch x_ip, False
+            x_err = "1"
         End If
-        x_err = "1"
     ElseIf x_act = "logout" Then
-        Response.AddHeader "Set-Cookie", "c_rev=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+        R_SessWrite "", 0, Trim("" & Request.Cookies("c_rev"))
+        R_ClearCookie
         R_Go "review.asp"
     ElseIf x_act = "ok" Or x_act = "del" Or x_act = "reply" Then
         If Not x_authed Then R_Go "review.asp"
@@ -163,7 +347,7 @@ End If
         <label for="rv-k"><%= hEsc(uiGet("rvEnter")) %></label>
         <input id="rv-k" class="rv-input" type="password" name="k" autocomplete="current-password" required="required" autofocus="autofocus" />
         <button type="submit" class="rv-btn rv-ok"><%= hEsc(uiGet("rvLogin")) %></button>
-        <% If x_err <> "" Then %><p class="rv-warn"><%= hEsc(uiGet("rvWrong")) %></p><% End If %>
+        <% If x_err = "lock" Then %><p class="rv-warn"><%= hEsc(uiGet("rvLock")) %></p><% ElseIf x_err <> "" Then %><p class="rv-warn"><%= hEsc(uiGet("rvWrong")) %></p><% End If %>
     </form>
     <% Else %>
     <% If x_done = "ok" Then %><p class="rv-flash rv-flash-ok"><%= hEsc(uiGet("rvDoneOk")) %></p><% End If %>

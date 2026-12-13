@@ -141,9 +141,10 @@ slug: my-new-post
 - **两步存储**：新评论先写入 `comments/pending/<文章文件名>.txt`，审核通过后才移入 `comments/<文章文件名>.txt` 并显示在文章页。两个文件都是 UTF-16LE，字段以 `Chr(31)` 分隔、记录以 `Chr(30)` 分隔，所以正文里的逗号、竖线、引号、换行都不会破坏解析。
 - **字段**：`时间 · 昵称 · 网站 · 正文 · 邮箱 · 回复时间 · 回复正文`。新字段一律追加在尾部，四列、五列时期的旧记录照常渲染；邮箱只在审核页可见，文章页永不输出。
 - **提交**：原生表单 POST 到 `/comment.asp`，服务端校验后写入 pending，再 302 回 `post.asp?f=<文件名>&cok=1#comments`（PRG 模式，刷新页面不会重复提交），页面上会提示"待审核"。
-- **审核**：打开 `/asp/review.asp`，输入 `config.ini` 里 `[admin] reviewKey` 的口令，登录状态存 7 天 HttpOnly cookie。页面分「待审」「已发布」两区，待审条目才能「通过」；两区都可「删除」或「回信」——回信是 `mailto:` 链接，收件人与 `Re: 文章标题` 已预填，正文引用原评论。
+- **审核**：打开 `/asp/review.asp`，输入 `config.ini` 里 `[admin] reviewKey` 的口令。登录成功后服务端签发一个随机会话号（存在 `comments/_rev.txt`），cookie 里只有这个随机值，7 天有效，点「退出」立即吊销；同一地址连续输错 5 次锁 10 分钟。页面分「待审」「已发布」两区，待审条目才能「通过」；两区都可「删除」或「回信」——回信是 `mailto:` 链接，收件人与 `Re: 文章标题` 已预填，正文引用原评论。
 - **公开回复**：每条评论下面有一个折叠的「公开回复」框，写进去的文字存进同一条记录，并显示在该评论正文下方（左侧竖线 + yuyou 标签），所有访客可见；待审阶段也能先写，通过后一起出现。重新打开留空保存即删除该回复。
-- **校验**：昵称 1–24 字，正文 2–2000 字，网址可选（≤120 字且须以 `http://` / `https://` 开头），邮箱可选（≤100 字，需含 `@` 与 `.`，不公开）；另有隐藏蜜罐字段、3 秒–2 小时时间窗、同 IP 20 秒限频三道防刷。
+- **校验**：昵称 1–24 字，正文 2–2000 字，网址可选（≤120 字且须以 `http://` / `https://` 开头），邮箱可选（≤100 字，需含 `@` 与 `.`，且不得包含 `? & = # % / \ " ' < > ( ) , ; : |`——这些字符会在 `mailto:` 里另起参数，改写回信的主题或正文）。`f` 必须是内容构建时实际载入的文章，不能凭空编一个文件名。另有隐藏蜜罐字段、3 秒–2 小时时间窗、同 IP 20 秒限频三道防刷；待审队列单篇上限 100 条、整个目录 1 MB，超过即拒绝。
+- **安全**：评论正文、昵称、网址、站长回复在输出时统一转义（`& < > "`），正文里的换行转 `<br />`，不接受任何 HTML；网址只允许 `http`/`https`，其他协议不渲染成链接；写入前剥掉 `Chr(30)`/`Chr(31)`，伪造不出额外记录；文件名走 `C_BadSlug` 白名单校验，`..`、斜杠、冒号等一律拒绝；`comments` 与 `config.ini` 由 IIS `hiddenSegments` 挡住，直接访问是 404；全站响应带 `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy: strict-origin-when-cross-origin`。
 - **权限**：`comments`（及其下的 `pending`）必须对 IIS 应用池身份可写。`setup-iis.vbs` 会自动创建该目录并授予 `IIS_IUSRS` 修改权限；手工部署时执行：
   ```text
   icacls "F:\Yuyou-blog-static\public\comments" /grant "IIS_IUSRS:(OI)(CI)M"
@@ -171,7 +172,8 @@ image: img/xxx.jpg
 ## 修改站点配置
 
 编辑 `config.ini`（**UTF-8 无 BOM**），保存后执行 `cscript //nologo build-cache.vbs` 重新构建：
-- `[site]` 标题/副标题/作者/头像/`perPage`/`recentCount`/`momentsPerPage`（动态页每页条数）/`categoryOrder`（`|` 分隔）/`uncategorized`
+- `[site]` 标题/副标题/作者/头像/`perPage`/`recentCount`/`momentsPerPage`（动态页每页条数）/`categoryOrder`（`|` 分隔）/`uncategorized`/`trustProxy`
+  - `trustProxy` 只在站点前面套了反向代理或 CDN 时设为 `1`（此时由代理写 `X-Forwarded-For`）。直连 IIS 时必须保持 `0`，否则评论限频可以被伪造的请求头绕过。
 - `[footer]` 底栏版权与动力说明
 - `[ui]` 全部中文文案（占位符 `{type}`/`{name}`/`{n}`/`{kw}` 运行时替换）
 - `[links.N]` 友链（`name`/`url`/`avatar`，N 从 1 连续编号，可增删）

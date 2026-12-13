@@ -19,6 +19,7 @@
 
 Dim C_US, C_RS
 Dim C_NICK_MAX, C_SITE_MAX, C_BODY_MIN, C_BODY_MAX, C_GAP_SEC, C_MAIL_MAX, C_REPLY_MAX
+Dim C_PENDING_MAX, C_PENDING_BYTES
 
 C_US = Chr(31)
 C_RS = Chr(30)
@@ -29,6 +30,10 @@ C_BODY_MAX = 2000
 C_GAP_SEC = 20
 C_MAIL_MAX = 100
 C_REPLY_MAX = 1000
+' Hard stop on the review queue: a poster cannot fill the disk with pending
+' entries (per post, and for the folder as a whole).
+C_PENDING_MAX = 100
+C_PENDING_BYTES = 1048576
 
 Function C_Dir()
     C_Dir = g_Root & "comments\"
@@ -63,8 +68,12 @@ End Function
 
 ' Empty is fine (the field is optional). Otherwise: one @, something before and
 ' after it, a dot in the domain, no blanks, nothing that could break the record.
+' review.asp builds the reply link as "mailto:" & address & "?subject=...", so
+' an address carrying ? & = # or % would open its own query string and rewrite
+' the subject or body of the draft. Those characters are never valid in a real
+' address, so they are rejected outright.
 Function C_MailOk(m)
-    Dim s, at
+    Dim s, at, i, bad
     C_MailOk = False
     s = Trim(D_Str(m))
     If Len(s) = 0 Then
@@ -74,6 +83,10 @@ Function C_MailOk(m)
     If Len(s) > C_MAIL_MAX Then Exit Function
     If InStr(s, " ") > 0 Then Exit Function
     If InStr(s, vbTab) > 0 Then Exit Function
+    bad = "?&=#%" & "/\" & Chr(34) & Chr(39) & "<>(),;:|"
+    For i = 1 To Len(s)
+        If InStr(bad, Mid(s, i, 1)) > 0 Then Exit Function
+    Next
     at = InStr(s, "@")
     If at < 2 Then Exit Function
     If InStr(at + 1, s, "@") > 0 Then Exit Function
@@ -515,6 +528,40 @@ Function C_DropRecord(slug, idx)
         End If
     Next
     C_DropRecord = C_WriteRecs(C_Path(slug), rest)
+End Function
+
+' Total size of the pending folder, in bytes. Cheap enough to run per submit
+' and it is the only real guard against someone filling the disk.
+Function C_PendingBytes()
+    Dim fso, folder, fileObj, total
+    total = 0
+    C_PendingBytes = 0
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    If Not fso.FolderExists(C_PendingDir()) Then Exit Function
+    On Error Resume Next
+    Set folder = fso.GetFolder(C_PendingDir())
+    If Err.Number = 0 Then
+        For Each fileObj In folder.Files
+            total = total + fileObj.Size
+        Next
+    End If
+    If Err.Number <> 0 Then Err.Clear
+    On Error GoTo 0
+    C_PendingBytes = total
+End Function
+
+' True when this post (or the queue as a whole) has taken as much as it may.
+Function C_PendingFull(slug)
+    Dim recs, cnt
+    C_PendingFull = False
+    recs = C_ReadRecs(C_PendingPath(slug))
+    cnt = 0
+    If IsArray(recs) Then cnt = UBound(recs) + 1
+    If cnt >= C_PENDING_MAX Then
+        C_PendingFull = True
+        Exit Function
+    End If
+    If C_PendingBytes() >= C_PENDING_BYTES Then C_PendingFull = True
 End Function
 
 ' Per-IP throttle: comments/_rate.txt keeps the last submission only.
